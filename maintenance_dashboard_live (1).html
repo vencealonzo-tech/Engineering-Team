@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintenance Performance Dashboard</title>
+<style>
+  :root{
+    --bg:#f6f7f2;--panel:#ffffff;--panel2:#eef1e8;--line:#e0e3d6;
+    --ink:#454545;--muted:#6f6f63;--faint:#9a9a8c;
+    --amber:#aac27f;--amber-soft:#fff2cc;
+    --pos:#8fae5a;--neg:#cf5a4e;--blue:#4a86c5;--teal:#7fa86b;--purple:#a063d6;--pend:#d9b44a;
+    --bjgreen:#aac27f;--bjgrey:#454545;--bjyellow:#fff2cc;--bjyellowln:#d9b44a;
+    --font:"Segoe UI",system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.45}
+  .wrap{max-width:1340px;margin:0 auto;padding:20px 22px 60px}
+  header.top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:16px}
+  .brand{display:flex;align-items:center;gap:11px}
+  .dot{width:13px;height:13px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 4px var(--amber-soft)}
+  h1{font-size:19px;font-weight:700;letter-spacing:.3px;margin:0}
+  h1 span{color:var(--amber)}
+  .sub{color:var(--muted);font-size:12.5px}.sub b{color:var(--ink);font-weight:600}
+  .tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:16px;border-bottom:1px solid var(--line)}
+  .tab{padding:9px 16px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border:none;background:none;font-family:inherit;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tab:hover{color:var(--ink)}.tab.on{color:var(--amber);border-bottom-color:var(--amber)}
+  .page{display:none}.page.on{display:block}
+  .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+  select,input[type=search]{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:13px;font-family:inherit;outline:none;min-width:120px}
+  .ms{position:relative;display:inline-block}
+  .ms-btn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 28px 8px 11px;font-size:13px;font-family:inherit;cursor:pointer;min-width:120px;max-width:230px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+  .ms-btn:hover{border-color:var(--faint)}
+  .ms.open .ms-btn{border-color:var(--amber)}
+  .ms-btn:after{content:"\25be";position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:11px}
+  .ms-btn.active{border-color:var(--amber);color:var(--amber);font-weight:600}
+  .ms-panel{display:none;position:absolute;z-index:50;top:calc(100% + 4px);left:0;min-width:210px;max-width:300px;max-height:320px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:6px}
+  .ms.open .ms-panel{display:block}
+  .ms-search{width:100%;box-sizing:border-box;margin-bottom:5px;padding:6px 8px;font-size:12px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink)}
+  .ms-actions{display:flex;gap:6px;padding:2px 2px 6px;border-bottom:1px solid var(--line);margin-bottom:4px}
+  .ms-actions button{flex:1;font-size:11px;padding:4px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:5px;cursor:pointer;font-family:inherit}
+  .ms-actions button:hover{color:var(--ink);border-color:var(--faint)}
+  .ms-opt{display:flex;align-items:center;gap:8px;padding:5px 7px;font-size:13px;border-radius:5px;cursor:pointer;white-space:nowrap}
+  .ms-opt:hover{background:var(--panel2)}
+  .ms-opt input{margin:0;accent-color:var(--amber);flex-shrink:0}
+  .ms-opt span{overflow:hidden;text-overflow:ellipsis}
+  select:focus,input:focus{border-color:var(--amber)}
+  input[type=search]{min-width:200px;flex:1}
+  input[type=date]{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;font-family:inherit;outline:none;color-scheme:dark}
+  .daterange{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .daterange label{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+  .reset{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:8px 13px;cursor:pointer;font-size:12.5px;font-family:inherit}
+  .reset:hover{color:var(--ink);border-color:var(--faint)}
+  .export{background:var(--amber);border:1px solid var(--amber);color:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:12.5px;font-weight:600;font-family:inherit}
+  .export:hover{filter:brightness(1.06)}
+  .export:disabled{opacity:.6;cursor:default}
+  .export.report{background:var(--blue);border-color:var(--blue)}
+  .chip{background:var(--amber-soft);color:var(--amber);border:1px solid #c3d2a8;border-radius:20px;padding:5px 11px;font-size:12px;cursor:pointer;display:inline-flex;gap:7px;align-items:center}
+  .chip .x{font-weight:700}
+  .cards{display:grid;gap:13px;margin-bottom:16px}
+  .c4{grid-template-columns:repeat(4,1fr)}.c5{grid-template-columns:repeat(5,1fr)}.c3{grid-template-columns:repeat(3,1fr)}.c2{grid-template-columns:repeat(2,1fr)}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px 16px;border-top:3px solid var(--faint)}
+  .dtlink{margin-top:9px;background:none;border:none;color:var(--amber);font-family:inherit;font-size:11.5px;font-weight:600;cursor:pointer;padding:0;letter-spacing:.01em}
+  .dtlink:hover{text-decoration:underline}
+  .h2detail{margin-left:auto;background:var(--panel2);border:1px solid var(--line);border-radius:7px;color:var(--muted);font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;padding:3px 9px}
+  .h2detail:hover{color:var(--amber);border-color:var(--amber)}
+  .card h2,.tablehead h2{display:flex;align-items:center;gap:8px}
+  .kpi .lab{font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .kpi .val{font-size:25px;font-weight:700;margin:7px 0 2px}
+  .kpi .sub{font-size:12px;color:var(--faint)}
+  .kpi.amber{border-top-color:var(--amber)}.kpi.amber .val{color:var(--amber)}
+  .kpi.pos{border-top-color:var(--pos)}.kpi.pos .val{color:var(--pos)}
+  .kpi.neg{border-top-color:var(--neg)}.kpi.neg .val{color:var(--neg)}
+  .kpi.blue{border-top-color:var(--blue)}.kpi.blue .val{color:var(--blue)}
+  .kpi.teal{border-top-color:var(--teal)}.kpi.teal .val{color:var(--teal)}
+  .kpi.purple{border-top-color:var(--purple)}.kpi.purple .val{color:var(--purple)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 17px}
+  .card h2{font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin:0 0 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+  .card h2 .hint{font-size:10px;color:var(--faint);text-transform:none;letter-spacing:0;font-weight:500}
+  .gaugewrap{display:flex;align-items:center;gap:20px}
+  .gaugewrap svg{width:120px;height:120px;flex-shrink:0}
+  .gaugewrap .gt{font-size:13px;color:var(--muted);line-height:1.7}
+  .barrow{display:grid;grid-template-columns:165px 1fr 120px;gap:10px;align-items:center;margin-bottom:9px;cursor:pointer}
+  .barrow:hover .blab{color:var(--amber)}
+  .blab{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .btrack{background:var(--panel2);border-radius:5px;height:18px;overflow:hidden;display:flex}
+  .bfill{height:100%}
+  .bnum{font-size:11.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  .barrow.sel .blab{color:var(--amber);font-weight:600}
+  .split{display:flex;height:26px;border-radius:7px;overflow:hidden;margin-bottom:12px}
+  .split div{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#171311;min-width:30px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
+  .legend span{font-size:11.5px;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+  .sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+  .trend{display:flex;align-items:flex-end;gap:8px;height:170px;padding-top:6px}
+  .tcol{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;min-width:0}
+  .tbar{width:60%;max-width:30px;border-radius:4px 4px 0 0;background:var(--amber)}
+  .tlab{font-size:10px;color:var(--faint);white-space:nowrap}.tcol:hover .tlab{color:var(--amber)}.tval{font-size:10px;color:var(--muted)}
+  .tablecard{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:16px}
+  .tablehead{display:flex;justify-content:space-between;align-items:center;padding:13px 17px;border-bottom:1px solid var(--line)}
+  .tablehead h2{margin:0;font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .tcount{font-size:12px;color:var(--muted)}
+  .tscroll{max-height:540px;overflow:auto}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{position:sticky;top:0;background:var(--panel2);color:var(--muted);text-align:left;padding:9px 12px;font-weight:600;font-size:11px;letter-spacing:.3px;text-transform:uppercase;cursor:pointer;white-space:nowrap;border-bottom:1px solid var(--line);user-select:none}
+  th:hover{color:var(--ink)}th .arr{color:var(--amber);font-size:9px}
+  th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+  td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:hover td{background:var(--panel2)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+  .tk{color:var(--muted);font-size:11.5px}
+  .empty{padding:46px;text-align:center;color:var(--faint)}
+  .note{font-size:11px;color:var(--faint);margin:2px 0 14px;line-height:1.5}
+  .footnote{color:var(--faint);font-size:11px;margin-top:18px;line-height:1.6}
+  @media(max-width:1000px){.c5,.c4,.c3{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}.c2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="dot"></span><h1>Maintenance <span>Performance</span> Dashboard</h1></div>
+    <div class="sub" id="range">&nbsp;</div>
+  </header>
+
+  <div class="filters" id="filters">
+    <div class="ms" id="fGroup"></div>
+    <div class="ms" id="fType"></div>
+    <div class="ms" id="fEquip"></div>
+    <div class="ms" id="fTech"></div>
+    <div class="ms" id="fRank"></div>
+    <div class="ms" id="fProvider"></div>
+    <div class="ms" id="fTkStat"></div>
+    <input type="search" id="q" placeholder="Search store, ticket, technician…">
+    <span class="daterange" title="Range matches by month"><label>From <input type="date" id="fFrom"></label><label>To <input type="date" id="fTo"></label></span>
+    <button class="reset" id="reset">Clear</button>
+    <button class="export" id="export" title="Download everything in view as an Excel workbook">↓ Export to Excel</button>
+    <button class="export report" id="report" title="Download a Word report of the current view">↓ Word Report</button>
+  </div>
+  <div id="activeChips" style="margin:-6px 0 14px;display:flex;gap:8px;flex-wrap:wrap"></div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-p="overview">Overview</button>
+    <button class="tab" data-p="wo">Work Orders</button>
+    <button class="tab" data-p="backjob">Back Job</button>
+    <button class="tab" data-p="hours">Manhours, PMU &amp; MTTR</button>
+    <button class="tab" data-p="tech">Technicians (FTFR)</button>
+    <button class="tab" data-p="tickets">Ticket Resolution</button>
+    <button class="tab" data-p="reliability">Reliability</button>
+    <button class="tab" data-p="detail" id="detailTab" style="display:none">Details</button>
+  </div>
+
+  <div class="page on" id="page-overview">
+    <div class="cards c4" id="ovKpis"></div>
+    <div class="card"><h2>KPI trends by month <span class="hint">how the headline metrics move over time &middot; click legend to toggle</span></h2>
+      <div style="position:relative;height:300px"><canvas id="trendChart"></canvas></div>
+      <div class="note" style="margin-top:8px">Each point is that month's value. Months with very few records can swing sharply &mdash; hover any point for the underlying counts.</div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>PMC &mdash; planned compliance <span class="hint">PM closed / total PM work orders</span></h2><div class="gaugewrap" id="pmcGauge"></div></div>
+      <div class="card"><h2>PMU &mdash; planned utilization <span class="hint">planned hrs / total maintenance hrs</span></h2><div class="gaugewrap" id="pmuGauge"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>Work order status <span class="hint">share of work orders</span></h2><div style="position:relative;height:240px"><canvas id="ovStatusChart"></canvas></div></div>
+      <div class="card"><h2>Maintenance mix <span class="hint">planned vs corrective (work orders)</span></h2><div style="position:relative;height:240px"><canvas id="ovMixChart"></canvas></div></div>
+    </div>
+  </div>
+
+  <div class="page" id="page-wo">
+    <div class="cards c4" id="woKpis"></div>
+    <div class="grid2">
+      <div class="card"><h2>Planned maintenance by subtype <span class="hint">closed / total per type &middot; click to filter</span></h2><div id="woSubBars"></div></div>
+      <div class="card"><h2>Work orders by equipment <span class="hint">top 12 &middot; click to filter</span></h2><div id="woEquipBars"></div></div>
+    </div>
+    <div class="tablecard"><div class="tablehead"><h2>Compliance by store</h2><span class="tcount" id="woStoreCount"></span></div>
+      <div class="tscroll"><table id="woStoreTbl"><thead><tr><th>Store</th><th class="num">Total WO</th><th class="num">Closed</th><th class="num">Planned</th><th class="num">Planned Closed</th><th class="num">PMC %</th></tr></thead><tbody id="woStoreBody"></tbody></table></div></div>
+  </div>
+
+  <div class="page" id="page-backjob">
+    <div class="cards c4" id="bjKpis"></div>
+    <div class="grid2">
+      <div class="card"><h2>Back Job by store <span class="hint">count &middot; click to filter</span></h2><div id="bjStoreBars"></div></div>
+      <div class="card"><h2>Back Job by equipment <span class="hint">count &middot; click to filter</span></h2><div id="bjEquipBars"></div></div>
+    </div>
+    <div class="tablecard"><div class="tablehead"><h2>Back Job detail <span class="hint">store &middot; equipment &middot; allocated manhours &middot; status</span></h2><span class="tcount" id="bjCount"></span></div>
+      <div class="tscroll"><table id="bjTbl"><thead><tr><th>Ticket</th><th>Store</th><th>Equipment</th><th>Technician</th><th class="num">Manhours</th><th>Status</th><th>Date</th></tr></thead><tbody id="bjBody"></tbody></table></div></div>
+    <div class="note">"Corrective Maintenance - Back Job" work orders, from the Work Order Management source. Allocated manhours are matched from Service Reports by work-order (ticket) number; jobs with no matching service report show "&mdash;" until one is filed. This tab respects the filters above.</div>
+  </div>
+
+  <div class="page" id="page-hours">
+    <div class="cards c4" id="hrKpis"></div>
+    <div class="grid2">
+      <div class="card"><h2>Maintenance hours by type <span class="hint">planned vs corrective hours</span></h2><div id="hrTypeBars"></div></div>
+      <div class="card"><h2>Hours by equipment <span class="hint">top 12</span></h2><div id="hrEquipBars"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>Mean repair time by equipment <span class="hint">avg on-site hours &middot; top 12 by volume</span></h2><div id="mttrEquipBars"></div></div>
+      <div class="card"><h2>Repair time distribution <span class="hint">how long jobs take on site</span></h2><div id="mttrDist"></div></div>
+    </div>
+    <div class="tablecard"><div class="tablehead"><h2>Manhours &amp; repair time per store</h2><span class="tcount" id="hrStoreCount"></span></div>
+      <div class="tscroll"><table id="hrStoreTbl"><thead><tr><th>#</th><th>Store</th><th class="num">Reports</th><th class="num">Manhours</th><th class="num">% of total</th><th class="num">Planned hrs</th><th class="num">PMU %</th><th class="num">MTTR (h)</th></tr></thead><tbody id="hrStoreBody"></tbody></table></div></div>
+    <div class="note">MTTR (mean time to repair) = average on-site repair duration ("Date and Time Finished" &minus; "Date and Time Started") for <b>corrective</b> work only &mdash; Corrective Maintenance Reactive, ASP, and Back Job. Planned maintenance is excluded. Reports without both timestamps, or spans outside 0&ndash;24h, are excluded.</div>
+  </div>
+
+  <div class="page" id="page-tech">
+    <div class="cards c4" id="techKpis"></div>
+    <div class="card"><h2>FTFR &mdash; closed / assigned per technician <span class="hint">completion rate % &middot; click to filter</span></h2><div id="techBars"></div></div>
+    <div class="tablecard"><div class="tablehead"><h2>Technician performance</h2><span class="tcount" id="techCount"></span></div>
+      <div class="tscroll"><table id="techTbl"><thead><tr><th>Technician</th><th class="num">Total WO</th><th class="num">Closed</th><th class="num">Close rate</th><th class="num">Planned</th><th class="num">Reports</th><th class="num">Manhours</th></tr></thead><tbody id="techBody"></tbody></table></div></div>
+  </div>
+
+  <div class="page" id="page-tickets">
+    <div class="cards c3" id="tkKpis"></div>
+    <div class="grid2">
+      <div class="card"><h2>Resolution rate by rank <span class="hint">resolved / total tickets (void excluded)</span></h2><div class="gaugewrap" id="tkRankGauge"></div></div>
+      <div class="card"><h2>Ticket status mix <span class="hint">share of tickets</span></h2><div class="split" id="tkStatusSplit"></div><div id="tkStatusBars"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>Resolution rate by equipment <span class="hint">top 12 by ticket volume</span></h2><div id="tkEquipBars"></div></div>
+      <div class="card"><h2>Tickets by rank <span class="hint">volume &amp; resolution</span></h2><div id="tkRankBars"></div></div>
+    </div>
+    <div class="card"><h2>Service provider &mdash; status of work <span class="hint">resolution rate &amp; volume per provider &middot; click to filter</span></h2><div id="tkProviderBars"></div></div>
+    <div class="tablecard"><div class="tablehead"><h2>Status of work by service provider</h2><span class="tcount" id="tkProvCount"></span></div>
+      <div class="tscroll"><table id="tkProvTbl"><thead><tr><th>Service Provider</th><th class="num">Tickets</th><th class="num">Resolved</th><th class="num">Open</th><th class="num">Resolution %</th></tr></thead><tbody id="tkProvBody"></tbody></table></div></div>
+    <div class="note">Ticket Resolution Rate = Resolved tickets / Total tickets (void excluded), from the Equipment Concern (EQPC) source. Rank A / Rank B is the equipment rank carried on each ticket. "Service provider" and "status of work" come from the same source; use the Provider and Work status filters above to drill in.</div>
+  </div>
+
+  <div class="page" id="page-reliability">
+    <div class="cards c4" id="relKpis"></div>
+    <div class="card"><h2>Pareto of defects <span class="hint">corrective failures by equipment &middot; bars = count, line = cumulative %</span></h2>
+      <div style="position:relative;height:340px"><canvas id="paretoChart"></canvas></div>
+      <div class="note" style="margin-top:8px">Pareto view: equipment ranked by corrective-failure count, with the cumulative share line. The "vital few" equipment types left of the ~80% mark drive most failures.</div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>Store reliability &mdash; failures per store <span class="hint">stores with most corrective failures &middot; top 12</span></h2><div id="relStoreBars"></div></div>
+      <div class="card"><h2>Repeat failures by equipment <span class="hint">same equipment+store failing again</span></h2><div id="relRepeatBars"></div></div>
+    </div>
+    <div class="tablecard"><div class="tablehead"><h2>Store reliability score <span class="hint">failures, repeat failures &amp; repeat rate per store</span></h2><span class="tcount" id="relStoreCount"></span></div>
+      <div class="tscroll"><table id="relStoreTbl"><thead><tr><th>#</th><th>Store</th><th class="num">Failures</th><th class="num">Repeat</th><th class="num">Repeat rate</th><th class="num">Equip types</th></tr></thead><tbody id="relStoreBody"></tbody></table></div></div>
+    <div class="note">Failure = a corrective-maintenance work order (Reactive, ASP, Back Job), void excluded. Repeat failure = a work order on an equipment+store unit that has more than one corrective WO in view. Store reliability score = failures per store (lower is more reliable). Repeat Failure Rate = repeat failures / total failures. Respects the filters above.</div>
+  </div>
+
+  <div class="page" id="page-detail">
+    <button class="reset" id="detailBack" style="margin-bottom:14px">&larr; Back</button>
+    <div class="cards c4" id="dtKpis"></div>
+    <div class="card"><h2 id="dtTitle">Detail</h2><div class="note" id="dtDesc" style="margin-top:0"></div></div>
+    <div class="grid2">
+      <div class="tablecard"><div class="tablehead"><h2>Breakdown by store</h2><span class="tcount" id="dtStoreCount"></span></div>
+        <div class="tscroll"><table id="dtStoreTbl"><thead id="dtStoreHead"></thead><tbody id="dtStoreBody"></tbody></table></div></div>
+      <div class="tablecard"><div class="tablehead"><h2>Breakdown by month</h2><span class="tcount" id="dtMonthCount"></span></div>
+        <div class="tscroll"><table id="dtMonthTbl"><thead id="dtMonthHead"></thead><tbody id="dtMonthBody"></tbody></table></div></div>
+    </div>
+    <div class="note" id="dtNote"></div>
+  </div>
+
+  <div class="footnote">
+    Read-only view from the Work Order Management, Service Report and Equipment Concern (EQPC) exports. It does not modify any source sheet or its app script.
+    PMC = PM Work Orders Closed / Total PM Work Orders (void excluded) &middot; BAC = BAC Closed / Planned BAC &middot; FTFR = Work Orders Closed / Work Orders Assigned per technician (%) (all from Work Orders).
+    PMU = Planned Maintenance Hours / Total Maintenance Hours, and manhours per store, from Service Reports. Ticket Resolution Rate = Resolved / Total tickets, overall and by equipment Rank A / Rank B, from the Equipment Concern source. All records tagged Void are excluded from every figure; maintenance hours over 24h or negative are treated as data errors and dropped.
+    Generated live.
+  </div>
+</div>
+
+<script></script>
+<script></script>
+<script></script>
+<script></script>
+<script>
+/* ============================================================
+   LIVE DATA CONFIG  — paste your three "Publish to web → CSV" links here.
+   In Google Sheets: File ▸ Share ▸ Publish to web ▸ pick the sheet/tab ▸
+   Comma-separated values (.csv) ▸ Publish, then copy the link.
+   ============================================================ */
+const SHEET_CSV = {
+  workOrder:    "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ4TGGv_ryTaXku34fbKsvJpXavcLbvTY1eBcLPKEsYTPsOoSv_seg5itvWJJ-J4fpUeJmhGCj_qYSu/pub?output=csv",
+  serviceReport:"https://docs.google.com/spreadsheets/d/e/2PACX-1vQ1simYVFWRDdPRFCAnFz4TMaQdWfjgODwAj5p14FxbbYGczFdYKwWKPnXc6uac9CI1s_hZV6gGdCML/pub?output=csv",
+  equipment:    "https://docs.google.com/spreadsheets/d/e/2PACX-1vTq_DULqpy3fqDzS2Az07VDCS4C0aFrT4EfqbWd8EF6nkZhp62rSacqPuKUkdAQhDxA5iU6qa5jNc5m/pub?output=csv"   // optional; leave as-is to skip
+};
+
+const RAW = {wo:[], sr:[], tk:[]};
+let WO = RAW.wo, SR = RAW.sr, TK = RAW.tk;
+
+const state={group:[],type:[],equip:[],tech:[],rank:[],provider:[],tkstat:[],q:"",from:"",to:"",page:"overview"};
+const STATUS_ORDER=["Closed","Open","Waiting for Parts","Ongoing","For Rummage","Other"];
+const STATUS_COLOR={"Closed":"var(--pos)","Open":"var(--pend)","Waiting for Parts":"var(--blue)","Ongoing":"var(--teal)","For Rummage":"var(--purple)","Other":"#b4b8a6"};
+const TKSTAT_COLOR={"Resolved":"var(--pos)","Open":"var(--pend)"};
+const RANK_COLOR={"Rank A":"var(--teal)","Rank B":"var(--purple)","Unranked":"#b4b8a6"};
+const MONTH_NAMES={"01":"Jan","02":"Feb","03":"Mar","04":"Apr","05":"May","06":"Jun","07":"Jul","08":"Aug","09":"Sep","10":"Oct","11":"Nov","12":"Dec"};
+function fmtMonth(s){if(!s)return"";const[y,m]=s.split("-");return(MONTH_NAMES[m]||m)+" "+y;}
+function fmtDate(s){if(!s)return"";const[y,m]=s.split("-");return(MONTH_NAMES[m]||m)+" "+y;}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function nfmt(n){return Math.round(n).toLocaleString();}
+function hfmt(n){return n.toLocaleString(undefined,{maximumFractionDigits:1})+" h";}
+function pct(n,d){return d?(n/d*100):0;}
+
+const MS_LABELS={fGroup:"All maintenance",fType:"All types",fEquip:"All equipment",fTech:"All technicians",fRank:"All ranks",fProvider:"All providers",fTkStat:"All work status"};
+const MS_KEY={fGroup:"group",fType:"type",fEquip:"equip",fTech:"tech",fRank:"rank",fProvider:"provider",fTkStat:"tkstat"};
+const MS_VALUES={};   // id -> array of option values
+
+function buildMS(id,label,values,sorter){
+  const vals=[...new Set(values.filter(Boolean))];
+  if(sorter)vals.sort(sorter);else vals.sort();
+  MS_VALUES[id]=vals;
+  const key=MS_KEY[id];
+  const el=document.getElementById(id);
+  el.innerHTML=`<button type="button" class="ms-btn" id="${id}_btn">${label}</button>`+
+    `<div class="ms-panel" id="${id}_panel">`+
+    `<input type="search" class="ms-search" placeholder="Filter\u2026">`+
+    `<div class="ms-actions"><button data-act="all">Select all</button><button data-act="none">Clear</button></div>`+
+    `<div class="ms-list">`+vals.map(v=>`<label class="ms-opt"><input type="checkbox" value="${esc(v)}"><span>${esc(v)}</span></label>`).join('')+`</div>`+
+    `</div>`;
+  const btn=el.querySelector('.ms-btn'), panel=el.querySelector('.ms-panel');
+  btn.onclick=(e)=>{e.stopPropagation();const wasOpen=el.classList.contains('open');closeAllMS();if(!wasOpen){el.classList.add('open');const si=panel.querySelector('.ms-search');if(si)si.focus();}};
+  panel.onclick=e=>e.stopPropagation();
+  panel.querySelector('.ms-search').oninput=e=>{const q=e.target.value.toLowerCase();panel.querySelectorAll('.ms-opt').forEach(o=>{o.style.display=o.textContent.toLowerCase().includes(q)?'':'none';});};
+  panel.querySelectorAll('.ms-actions button').forEach(b=>b.onclick=()=>{
+    const act=b.dataset.act;
+    if(act==='all')state[key]=[...vals]; else state[key]=[];
+    panel.querySelectorAll('input[type=checkbox]').forEach(cb=>cb.checked=(act==='all'));
+    syncMS(key);render();
+  });
+  panel.querySelectorAll('input[type=checkbox]').forEach(cb=>cb.onchange=()=>{
+    const v=cb.value, arr=state[key], i=arr.indexOf(v);
+    if(cb.checked){if(i<0)arr.push(v);}else if(i>=0)arr.splice(i,1);
+    syncMS(key);render();
+  });
+  syncMS(key);
+}
+function syncMS(key){
+  const id=Object.keys(MS_KEY).find(k=>MS_KEY[k]===key);
+  if(!id)return;
+  const el=document.getElementById(id);if(!el)return;
+  const btn=el.querySelector('.ms-btn'); const sel=state[key];
+  // sync checkboxes
+  el.querySelectorAll('input[type=checkbox]').forEach(cb=>{cb.checked=sel.includes(cb.value);});
+  if(sel.length===0){btn.textContent=MS_LABELS[id];btn.classList.remove('active');}
+  else if(sel.length===1){btn.textContent=sel[0];btn.classList.add('active');}
+  else {btn.textContent=sel.length+" selected";btn.classList.add('active');}
+}
+function closeAllMS(){document.querySelectorAll('.ms.open').forEach(m=>m.classList.remove('open'));}
+document.addEventListener('click',closeAllMS);
+
+// legacy shim so any remaining buildSelect calls still work
+function buildSelect(id,label,values,sorter){buildMS(id,label,values,sorter);}
+
+function inSel(sel,val){return sel.length===0||sel.includes(val);}
+function toggleSel(key,val){const a=state[key];const i=a.indexOf(val);if(i>=0)a.splice(i,1);else a.push(val);syncMS(key);render();}
+function matchCommon(r){
+  if(r.status==='Void')return false;   // void excluded from ALL computations
+  if(!inSel(state.group,r.mgroup))return false;
+  if(!inSel(state.type,r.mtype))return false;
+  if(!inSel(state.equip,r.equip))return false;
+  if(!inSel(state.tech,r.tech))return false;
+  if(state.from&&(!r.ts||r.month<state.from.slice(0,7)))return false;
+  if(state.to&&(!r.ts||r.month>state.to.slice(0,7)))return false;
+  if(state.q){const blob=((r.store||'')+' '+(r.ticket||'')+' '+(r.tech||'')+' '+(r.equip||'')).toLowerCase();if(!blob.includes(state.q.toLowerCase()))return false;}
+  return true;
+}
+function woRows(){return WO.filter(matchCommon);}
+function srRows(){return SR.filter(matchCommon);}
+// MTTR basis: corrective subtypes only (Reactive, ASP, Back Job) with a valid repair span.
+const MTTR_SUBS=["reactive","asp","backjob","back job"];
+function isCorrRepair(r){
+  if(typeof r.repair!=='number')return false;
+  if(r.mgroup!=='Corrective')return false;
+  const sub=((r.msub||'')+' '+(r.mtype||'')).toLowerCase().replace(/\s+/g,'');
+  return sub.includes('reactive')||sub.includes('asp')||sub.includes('backjob');
+}
+
+function matchTicket(r){
+  if(r.resStatus==='Void')return false;   // void tickets excluded
+  if(!inSel(state.equip,r.equip))return false;
+  if(!inSel(state.rank,r.rank))return false;
+  if(!inSel(state.provider,r.provider))return false;
+  if(!inSel(state.tkstat,r.rawStatus))return false;
+  if(state.from&&(!r.ts||r.month<state.from.slice(0,7)))return false;
+  if(state.to&&(!r.ts||r.month>state.to.slice(0,7)))return false;
+  if(state.q){const blob=((r.store||'')+' '+(r.ticket||'')+' '+(r.equip||'')+' '+(r.area||'')+' '+(r.provider||'')).toLowerCase();if(!blob.includes(state.q.toLowerCase()))return false;}
+  return true;
+}
+function tkRows(){return TK.filter(matchTicket);}
+function tkStats(rows){
+  const total=rows.length;
+  const resolved=rows.filter(r=>r.resStatus==='Resolved').length;
+  const rate=v=>{const sub=rows.filter(r=>r.rank===v);const res=sub.filter(r=>r.resStatus==='Resolved').length;return {res,tot:sub.length,rate:pct(res,sub.length)};};
+  return {total,resolved,rate:pct(resolved,total),rankA:rate('Rank A'),rankB:rate('Rank B')};
+}
+
+function gauge(el,pctVal,centerLabel,lines){
+  const p=Math.max(0,Math.min(100,pctVal));const col=p>=80?"var(--pos)":p>=50?"var(--pend)":"var(--neg)";
+  const r=48,cx=60,cy=60,circ=2*Math.PI*r,off=circ*(1-p/100);
+  document.getElementById(el).innerHTML=`<svg viewBox="0 0 120 120"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--panel2)" stroke-width="13"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${col}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}" transform="rotate(-90 ${cx} ${cy})" style="transition:stroke-dashoffset .5s"/><text x="${cx}" y="${cy+6}" text-anchor="middle" style="font-size:22px;font-weight:700;fill:var(--ink)">${p.toFixed(1)}%</text></svg><div class="gt">${lines}</div>`;
+}
+function kpiHTML(c){const d=c.detail?`<button class="dtlink" data-detail="${c.detail}" title="View full breakdown">View details &rarr;</button>`:'';return `<div class="kpi ${c.cls||''}"><div class="lab">${c.l}</div><div class="val">${c.v}</div><div class="sub">${c.s||'&nbsp;'}</div>${d}</div>`;}
+
+function woStats(rows){
+  // rows are already void-free (filtered in matchCommon)
+  const total=rows.length;
+  const closed=rows.filter(r=>r.status==='Closed').length;
+  const planned=rows.filter(r=>r.mgroup==='Planned');
+  const plannedClosed=planned.filter(r=>r.status==='Closed').length;
+  const bac=rows.filter(r=>r.msub.toUpperCase()==='BAC');
+  const bacClosed=bac.filter(r=>r.status==='Closed').length;
+  const techs=new Set(rows.map(r=>r.tech)); techs.delete('Unassigned');
+  // FTFR = work orders closed / work orders assigned, per technician (as %).
+  const assigned=rows.filter(r=>r.tech&&r.tech!=='Unassigned');
+  const assignedClosed=assigned.filter(r=>r.status==='Closed').length;
+  return {total,closed,planned:planned.length,plannedClosed,bac:bac.length,bacClosed,
+    pmc:pct(plannedClosed,planned.length),bacRate:pct(bacClosed,bac.length),
+    closeRate:pct(closed,total),techCount:techs.size,
+    assigned:assigned.length,assignedClosed,
+    ftfr:pct(assignedClosed,assigned.length)};
+}
+function srStats(rows){
+  let total=0,planned=0; rows.forEach(r=>{total+=r.hours; if(r.mgroup==='Planned')planned+=r.hours;});
+  const stores=new Set(rows.map(r=>r.store));
+  return {totalHrs:total,plannedHrs:planned,pmu:pct(planned,total),reports:rows.length,stores:stores.size};
+}
+
+// ---------- DETAIL DRILL-DOWN ----------
+let LAST_MAIN_TAB='overview';
+// delegated handler: any "View details" link with data-detail opens that metric
+document.addEventListener('click',function(e){
+  const b=e.target.closest('.dtlink,[data-detail]');
+  if(!b)return;
+  const key=b.getAttribute('data-detail');
+  if(!key)return;
+  e.preventDefault();e.stopPropagation();
+  if(key.indexOf(':')>0){
+    const[kind,val]=key.split(/:(.+)/);
+    const f={sub:detailForSubtype,equip:detailForEquip,tech:detailForTech,prov:detailForProvider,rank:detailForRank}[kind];
+    if(f)openDetail(f(val));
+  }else openDetail(key);
+});
+// Each metric defines: which dataset, the denominator filter, the numerator filter,
+// labels, and whether it's hours-based. Breakdowns are by store and by month.
+function DETAIL_DEFS(){return {
+  pmc:{title:"PMC \u2014 Planned Maintenance Compliance",src:"WO",mode:"rate",
+    desc:"Planned work orders closed \u00f7 total planned work orders. Void excluded.",
+    den:r=>r.mgroup==='Planned', num:r=>r.status==='Closed',
+    denLab:"Planned WO", numLab:"Closed"},
+  bac:{title:"BAC Compliance",src:"WO",mode:"rate",
+    desc:"BAC work orders closed \u00f7 total BAC work orders. Void excluded.",
+    den:r=>r.msub.toUpperCase()==='BAC', num:r=>r.status==='Closed',
+    denLab:"BAC WO", numLab:"Closed"},
+  ftfr:{title:"FTFR \u2014 Work Orders Closed / Assigned",src:"WO",mode:"rate",
+    desc:"Closed \u00f7 assigned work orders (assigned = has a technician). Void excluded.",
+    den:r=>r.tech&&r.tech!=='Unassigned', num:r=>r.status==='Closed',
+    denLab:"Assigned", numLab:"Closed"},
+  totalwo:{title:"Total Work Orders",src:"WO",mode:"count",
+    desc:"All non-void work orders in the current view.",
+    den:r=>true, num:r=>true, denLab:"Work Orders", numLab:"Work Orders"},
+  closedwo:{title:"Closed Work Orders",src:"WO",mode:"rate",
+    desc:"Work orders closed \u00f7 all work orders. Void excluded.",
+    den:r=>true, num:r=>r.status==='Closed', denLab:"Work Orders", numLab:"Closed"},
+  plannedclosed:{title:"Planned Closed",src:"WO",mode:"rate",
+    desc:"Planned work orders closed \u00f7 total planned. Void excluded.",
+    den:r=>r.mgroup==='Planned', num:r=>r.status==='Closed', denLab:"Planned WO", numLab:"Closed"},
+  pmu:{title:"PMU \u2014 Planned Maintenance Utilization",src:"SR",mode:"hours",
+    desc:"Planned maintenance hours \u00f7 total maintenance hours.",
+    den:r=>true, num:r=>r.mgroup==='Planned', denLab:"Total hrs", numLab:"Planned hrs"},
+  totalhrs:{title:"Total Maintenance Hours",src:"SR",mode:"hourscount",
+    desc:"Sum of maintenance hours across all service reports in view.",
+    den:r=>true, num:r=>true, denLab:"Hours", numLab:"Hours"},
+  mttr:{title:"MTTR \u2014 Mean Repair Time (corrective)",src:"SR",mode:"avg",
+    desc:"Average on-site repair time for corrective work (Reactive, ASP, Back Job).",
+    den:r=>isCorrRepair(r), valOf:r=>r.repair, denLab:"Corrective jobs", numLab:"Avg h"},
+  ticket:{title:"Ticket Resolution Rate",src:"TK",mode:"rate",
+    desc:"Resolved tickets \u00f7 total tickets (void excluded), from the Equipment Concern source.",
+    den:r=>true, num:r=>r.resStatus==='Resolved', denLab:"Tickets", numLab:"Resolved"},
+};}
+
+// subtype detail: planned subtype (e.g. Recovery, BAC, CBM) or any maintenance subtype
+function detailForSubtype(sub){
+  return {title:"Planned Maintenance \u2014 "+sub,src:"WO",mode:"rate",
+    desc:'"'+sub+'" planned work orders closed \u00f7 total of that subtype. Void excluded.',
+    den:r=>r.mgroup==='Planned'&&r.msub===sub, num:r=>r.status==='Closed', denLab:sub+" WO", numLab:"Closed"};
+}
+function detailForEquip(eq){
+  return {title:"Equipment \u2014 "+eq,src:"WO",mode:"rate",
+    desc:'Work orders for "'+eq+'": closed \u00f7 total. Void excluded.',
+    den:r=>r.equip===eq, num:r=>r.status==='Closed', denLab:"Work Orders", numLab:"Closed"};
+}
+function detailForTech(tch){
+  return {title:"Technician \u2014 "+tch,src:"WO",mode:"rate",
+    desc:'Work orders assigned to '+tch+': closed \u00f7 assigned (FTFR). Void excluded.',
+    den:r=>r.tech===tch, num:r=>r.status==='Closed', denLab:"Assigned", numLab:"Closed"};
+}
+function detailForProvider(pv){
+  return {title:"Service Provider \u2014 "+pv,src:"TK",mode:"rate",
+    desc:'Tickets handled by '+pv+': resolved \u00f7 total (void excluded).',
+    den:r=>r.provider===pv, num:r=>r.resStatus==='Resolved', denLab:"Tickets", numLab:"Resolved"};
+}
+function detailForRank(rk){
+  return {title:"Ticket Resolution \u2014 "+rk,src:"TK",mode:"rate",
+    desc:rk+' tickets: resolved \u00f7 total (void excluded).',
+    den:r=>r.rank===rk, num:r=>r.resStatus==='Resolved', denLab:"Tickets", numLab:"Resolved"};
+}
+
+function _detailRows(def){
+  const base = def.src==="WO"?woRows() : def.src==="SR"?srRows() : tkRows();
+  return base.filter(def.den);
+}
+function _mlabel(mo){const[y,m]=mo.split('-');return ({"01":"Jan","02":"Feb","03":"Mar","04":"Apr","05":"May","06":"Jun","07":"Jul","08":"Aug","09":"Sep","10":"Oct","11":"Nov","12":"Dec"}[m])+" "+y.slice(2);}
+
+function openDetail(def){
+  if(typeof def==='string')def=DETAIL_DEFS()[def];
+  if(!def)return;
+  const rows=_detailRows(def);
+  const isHours = def.mode==='hours'||def.mode==='hourscount';
+  const isAvg = def.mode==='avg';
+  const tkPrefix = def.src==='TK';
+  // group helper
+  function group(keyFn){
+    const g={};
+    rows.forEach(r=>{const k=keyFn(r)||'Unspecified';const o=g[k]=g[k]||{den:0,num:0,hrs:0,hnum:0,vsum:0,vn:0};
+      o.den++;
+      if(def.num&&def.num(r))o.num++;
+      if(isHours){o.hrs+=r.hours||0; if(def.num(r))o.hnum+=r.hours||0;}
+      if(isAvg&&typeof def.valOf(r)==='number'){o.vsum+=def.valOf(r);o.vn++;}
+    });
+    return g;
+  }
+  const byStore=group(r=>r.store);
+  const byMonth=group(r=>r.month);
+
+  // KPI summary cards for this metric
+  let headlineV, headlineS, dcards=[];
+  const denTot=rows.length;
+  if(isHours){
+    let tot=0,pl=0; rows.forEach(r=>{tot+=r.hours||0; if(def.num(r))pl+=r.hours||0;});
+    headlineV=(def.mode==='hours'?pct(pl,tot).toFixed(1)+"%":nfmt(tot)+" h");
+    dcards=[{l:def.title,v:headlineV,s:def.mode==='hours'?nfmt(pl)+" / "+nfmt(tot)+" hrs":denTot+" reports",cls:"amber"},
+            {l:def.numLab,v:nfmt(pl),s:"in view",cls:"pos"},
+            {l:def.denLab,v:nfmt(tot),s:"in view",cls:"blue"},
+            {l:"Stores",v:nfmt(Object.keys(byStore).length),s:"with data",cls:"teal"}];
+  }else if(isAvg){
+    let vs=0,vn=0; rows.forEach(r=>{const v=def.valOf(r); if(typeof v==='number'){vs+=v;vn++;}});
+    headlineV=(vn?(vs/vn).toFixed(2):"0.00")+" h";
+    dcards=[{l:def.title,v:headlineV,s:vn+" "+def.denLab.toLowerCase(),cls:"amber"},
+            {l:def.denLab,v:nfmt(vn),s:"in view",cls:"blue"},
+            {l:"Stores",v:nfmt(Object.keys(byStore).length),s:"with data",cls:"teal"},
+            {l:"Months",v:nfmt(Object.keys(byMonth).filter(k=>k!=='Unspecified').length),s:"covered",cls:"pos"}];
+  }else if(def.mode==='count'){
+    headlineV=nfmt(denTot);
+    dcards=[{l:def.title,v:headlineV,s:"in view",cls:"amber"},
+            {l:"Stores",v:nfmt(Object.keys(byStore).length),s:"involved",cls:"blue"},
+            {l:"Months",v:nfmt(Object.keys(byMonth).filter(k=>k!=='Unspecified').length),s:"covered",cls:"teal"},
+            {l:"Closed share",v:pct(rows.filter(r=>r.status==='Closed').length,denTot).toFixed(0)+"%",s:"if applicable",cls:"pos"}];
+  }else{ // rate
+    let num=0; rows.forEach(r=>{if(def.num(r))num++;});
+    headlineV=pct(num,denTot).toFixed(1)+"%";
+    dcards=[{l:def.title,v:headlineV,s:num+" / "+denTot,cls:pct(num,denTot)>=80?"pos":pct(num,denTot)>=50?"amber":"neg"},
+            {l:def.numLab,v:nfmt(num),s:"in view",cls:"pos"},
+            {l:def.denLab,v:nfmt(denTot),s:"in view",cls:"blue"},
+            {l:"Stores",v:nfmt(Object.keys(byStore).length),s:"with data",cls:"teal"}];
+  }
+  document.getElementById('dtKpis').innerHTML=dcards.map(kpiHTML).join('');
+  document.getElementById('dtTitle').textContent=def.title;
+  document.getElementById('dtDesc').innerHTML=esc(def.desc);
+
+  // table renderer
+  function renderTbl(headEl,bodyEl,countEl,g,labelHead,sortByKeyAsc){
+    const entries=Object.entries(g);
+    if(sortByKeyAsc)entries.sort((a,b)=>a[0].localeCompare(b[0]));
+    else entries.sort((a,b)=>b[1].den-a[1].den);
+    let head,bodyRows;
+    if(isHours){
+      head=`<tr><th>${labelHead}</th><th class="num">${def.numLab}</th><th class="num">${def.denLab}</th><th class="num">${def.mode==='hours'?'Utilization %':'Share %'}</th></tr>`;
+      const gt=entries.reduce((a,[,o])=>a+o.hrs,0)||1;
+      bodyRows=entries.map(([k,o])=>{const p=def.mode==='hours'?pct(o.hnum,o.hrs):pct(o.hrs,gt);return `<tr><td>${esc(k)}</td><td class="num">${nfmt(o.hnum)}</td><td class="num">${nfmt(o.hrs)}</td><td class="num" style="color:${p>=80?'var(--pos)':p>=50?'var(--pend)':'var(--neg)'}">${p.toFixed(1)}%</td></tr>`;}).join('');
+    }else if(isAvg){
+      head=`<tr><th>${labelHead}</th><th class="num">${def.denLab}</th><th class="num">${def.numLab}</th></tr>`;
+      bodyRows=entries.map(([k,o])=>{const avg=o.vn?o.vsum/o.vn:0;return `<tr><td>${esc(k)}</td><td class="num">${o.vn}</td><td class="num">${avg.toFixed(2)}</td></tr>`;}).join('');
+    }else if(def.mode==='count'){
+      head=`<tr><th>${labelHead}</th><th class="num">Count</th><th class="num">Share %</th></tr>`;
+      const gt=entries.reduce((a,[,o])=>a+o.den,0)||1;
+      bodyRows=entries.map(([k,o])=>`<tr><td>${esc(k)}</td><td class="num">${o.den}</td><td class="num">${pct(o.den,gt).toFixed(1)}%</td></tr>`).join('');
+    }else{
+      head=`<tr><th>${labelHead}</th><th class="num">${def.numLab}</th><th class="num">${def.denLab}</th><th class="num">Rate %</th></tr>`;
+      bodyRows=entries.map(([k,o])=>{const p=pct(o.num,o.den);return `<tr><td>${esc(k)}</td><td class="num">${o.num}</td><td class="num">${o.den}</td><td class="num" style="color:${p>=80?'var(--pos)':p>=50?'var(--pend)':'var(--neg)'}">${p.toFixed(1)}%</td></tr>`;}).join('');
+    }
+    document.getElementById(headEl).innerHTML=head;
+    document.getElementById(bodyEl).innerHTML=bodyRows||'<tr><td colspan="4"><div class="empty">No data</div></td></tr>';
+    document.getElementById(countEl).textContent=entries.length+(labelHead==='Store'?" stores":" months");
+  }
+  renderTbl('dtStoreHead','dtStoreBody','dtStoreCount',byStore,'Store',false);
+  renderTbl('dtMonthHead','dtMonthBody','dtMonthCount',
+    Object.fromEntries(Object.entries(byMonth).filter(([k])=>k!=='Unspecified').map(([k,v])=>[_mlabel(k),v])),'Month',true);
+  document.getElementById('dtNote').textContent="Reflects the current filters. Percentages are computed within each store / month row.";
+
+  // show + switch to the Details tab
+  const curOn=document.querySelector('.tab.on');
+  if(curOn&&curOn.dataset.p&&curOn.dataset.p!=='detail')LAST_MAIN_TAB=curOn.dataset.p;
+  const dtab=document.getElementById('detailTab');dtab.style.display='';
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));dtab.classList.add('on');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.getElementById('page-detail').classList.add('on');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+document.getElementById('detailBack').onclick=()=>{
+  const t=document.querySelector('.tab[data-p="'+LAST_MAIN_TAB+'"]')||document.querySelector('.tab[data-p="overview"]');
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.getElementById('page-'+t.dataset.p).classList.add('on');
+};
+
+// ---------- OVERVIEW ----------
+// ---------- chart infrastructure ----------
+const CHARTS={};
+function cssv(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim()||name;}
+function themeColors(){
+  return {ink:cssv('--ink'),muted:cssv('--muted'),line:cssv('--line'),panel2:cssv('--panel2'),
+    amber:cssv('--amber'),pos:cssv('--pos'),neg:cssv('--neg'),blue:cssv('--blue'),teal:cssv('--teal'),purple:cssv('--purple'),pend:cssv('--pend')};
+}
+function destroyChart(id){if(CHARTS[id]){CHARTS[id].destroy();delete CHARTS[id];}}
+function applyChartDefaults(){
+  if(typeof Chart==='undefined')return;
+  const c=themeColors();
+  Chart.defaults.color=c.muted;
+  Chart.defaults.borderColor=c.line;
+  Chart.defaults.font.family='Segoe UI,system-ui,sans-serif';
+  Chart.defaults.font.size=11.5;
+}
+// Monthly KPI series across all data (respects status/equip/etc filters but ignores month,
+// since the whole point is to show the month axis).
+function monthlySeries(){
+  const base=r=>{
+    if(!inSel(state.group,r.mgroup))return false;
+    if(!inSel(state.type,r.mtype))return false;
+    if(!inSel(state.equip,r.equip))return false;
+    if(!inSel(state.tech,r.tech))return false;
+    if(state.q){const blob=((r.store||'')+' '+(r.ticket||'')+' '+(r.tech||'')+' '+(r.equip||'')).toLowerCase();if(!blob.includes(state.q.toLowerCase()))return false;}
+    return true;
+  };
+  const months=new Set();
+  const wo=WO.filter(r=>r.status!=='Void'&&r.month&&base(r));
+  const sr=SR.filter(r=>r.status!=='Void'&&r.month&&base(r));
+  const tk=TK.filter(r=>r.resStatus!=='Void'&&r.month&&inSel(state.equip,r.equip)&&inSel(state.rank,r.rank)&&inSel(state.provider,r.provider)&&inSel(state.tkstat,r.rawStatus));
+  [wo,sr,tk].forEach(arr=>arr.forEach(r=>months.add(r.month)));
+  const ms=[...months].sort();
+  const pmc=[],pmu=[],ftfr=[],res=[];
+  ms.forEach(mo=>{
+    const wm=wo.filter(r=>r.month===mo);
+    const pl=wm.filter(r=>r.mgroup==='Planned'); const plc=pl.filter(r=>r.status==='Closed').length;
+    pmc.push(pl.length?+(plc/pl.length*100).toFixed(1):null);
+    const asg=wm.filter(r=>r.tech&&r.tech!=='Unassigned'); const asgc=asg.filter(r=>r.status==='Closed').length;
+    ftfr.push(asg.length?+(asgc/asg.length*100).toFixed(1):null);
+    const sm=sr.filter(r=>r.month===mo); let th=0,ph=0; sm.forEach(r=>{th+=r.hours;if(r.mgroup==='Planned')ph+=r.hours;});
+    pmu.push(th?+(ph/th*100).toFixed(1):null);
+    const tm=tk.filter(r=>r.month===mo); const tr=tm.filter(r=>r.resStatus==='Resolved').length;
+    res.push(tm.length?+(tr/tm.length*100).toFixed(1):null);
+  });
+  return {months:ms,pmc,pmu,ftfr,res};
+}
+function renderTrend(){
+  if(typeof Chart==='undefined')return;
+  const c=themeColors();const d=monthlySeries();
+  const labels=d.months.map(m=>{const[y,mm]=m.split('-');return ({"01":"Jan","02":"Feb","03":"Mar","04":"Apr","05":"May","06":"Jun","07":"Jul","08":"Aug","09":"Sep","10":"Oct","11":"Nov","12":"Dec"}[mm])+" "+y.slice(2);});
+  const ds=[
+    {label:'PMC %',data:d.pmc,borderColor:c.amber,backgroundColor:c.amber},
+    {label:'PMU %',data:d.pmu,borderColor:c.pos,backgroundColor:c.pos},
+    {label:'FTFR %',data:d.ftfr,borderColor:c.blue,backgroundColor:c.blue},
+  ];
+  if(TK.length)ds.push({label:'Ticket Resolution %',data:d.res,borderColor:c.teal,backgroundColor:c.teal});
+  ds.forEach(x=>{x.tension=.3;x.spanGaps=true;x.borderWidth=2.5;x.pointRadius=3;x.pointHoverRadius=5;});
+  destroyChart('trend');
+  CHARTS['trend']=new Chart(document.getElementById('trendChart'),{
+    type:'line',data:{labels,datasets:ds},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      scales:{y:{beginAtZero:true,max:100,ticks:{callback:v=>v+'%'},grid:{color:c.line}},x:{grid:{display:false}}},
+      plugins:{legend:{position:'top',labels:{usePointStyle:true,boxWidth:8,padding:14}},
+        tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+(ctx.parsed.y==null?'\u2014':ctx.parsed.y+'%')}}}}
+  });
+}
+function renderDonut(id,labels,values,colors){
+  if(typeof Chart==='undefined')return;
+  destroyChart(id);
+  const c=themeColors();
+  CHARTS[id]=new Chart(document.getElementById(id),{
+    type:'doughnut',data:{labels,datasets:[{data:values,backgroundColor:colors,borderColor:cssv('--panel'),borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'58%',
+      plugins:{legend:{position:'right',labels:{usePointStyle:true,boxWidth:8,padding:10}},
+        tooltip:{callbacks:{label:ctx=>{const tot=ctx.dataset.data.reduce((a,b)=>a+b,0)||1;return ctx.label+': '+ctx.parsed+' ('+(ctx.parsed/tot*100).toFixed(0)+'%)';}}}}}
+  });
+}
+
+function pageOverview(){
+  const w=woStats(woRows()), s=srStats(srRows()), tk=tkStats(tkRows());
+  const ovCards=[
+    {l:"PMC (planned compliance)",v:w.pmc.toFixed(1)+"%",s:w.plannedClosed+" / "+w.planned+" PM WO",cls:w.pmc>=80?"pos":w.pmc>=50?"amber":"neg",detail:"pmc"},
+    {l:"BAC compliance",v:w.bacRate.toFixed(1)+"%",s:w.bacClosed+" / "+w.bac+" BAC",cls:w.bacRate>=80?"pos":"amber",detail:"bac"},
+    {l:"PMU (planned utilization)",v:s.pmu.toFixed(1)+"%",s:nfmt(s.plannedHrs)+" / "+nfmt(s.totalHrs)+" hrs",cls:s.pmu>=60?"pos":"amber",detail:"pmu"},
+    {l:"FTFR (closed / assigned)",v:w.ftfr.toFixed(1)+"%",s:w.assignedClosed+" / "+w.assigned+" assigned",cls:w.ftfr>=80?"pos":w.ftfr>=50?"amber":"neg",detail:"ftfr"}
+  ];
+  if(TK.length) ovCards.push({l:"Ticket resolution rate",v:tk.rate.toFixed(1)+"%",s:tk.resolved+" / "+tk.total+" tickets",cls:tk.rate>=80?"pos":tk.rate>=50?"amber":"neg",detail:"ticket"});
+  const ovEl=document.getElementById('ovKpis');
+  ovEl.className="cards "+(TK.length?"c5":"c4");
+  ovEl.innerHTML=ovCards.map(kpiHTML).join('');
+  gauge('pmcGauge',w.pmc,'',`PM closed: <b style="color:var(--ink)">${w.plannedClosed}</b><br>Total PM WO: <b style="color:var(--ink)">${w.planned}</b><br>BAC: <b style="color:var(--ink)">${w.bacRate.toFixed(0)}%</b>`);
+  gauge('pmuGauge',s.pmu,'',`Planned hrs: <b style="color:var(--ink)">${nfmt(s.plannedHrs)}</b><br>Total hrs: <b style="color:var(--ink)">${nfmt(s.totalHrs)}</b><br>Reports: <b style="color:var(--ink)">${s.reports}</b>`);
+  renderTrend();
+  // status donut
+  const rows=woRows();const m={};rows.forEach(r=>{m[r.status]=(m[r.status]||0)+1});
+  const present=STATUS_ORDER.filter(x=>m[x]);
+  renderDonut('ovStatusChart',present,present.map(k=>m[k]),present.map(k=>cssv(STATUS_COLOR[k].replace('var(','').replace(')',''))||STATUS_COLOR[k]));
+  // mix donut
+  const g={};rows.forEach(r=>{g[r.mgroup]=(g[r.mgroup]||0)+1});
+  const garr=Object.entries(g).sort((a,b)=>b[1]-a[1]);
+  const gcol={"Planned":cssv('--pos'),"Corrective":cssv('--neg'),"Other":"#9aa089","Unspecified":"#b4b8a6"};
+  renderDonut('ovMixChart',garr.map(x=>x[0]),garr.map(x=>x[1]),garr.map(x=>gcol[x[0]]||cssv('--amber')));
+}
+
+// ---------- WORK ORDERS ----------
+function pageWo(){
+  const rows=woRows();const w=woStats(rows);
+  document.getElementById('woKpis').innerHTML=[
+    {l:"Total work orders",v:nfmt(w.total),s:"excl. void",detail:"totalwo"},
+    {l:"Closed",v:nfmt(w.closed),s:w.closeRate.toFixed(1)+"% close rate",cls:"pos",detail:"closedwo"},
+    {l:"Planned closed",v:nfmt(w.plannedClosed),s:"of "+nfmt(w.planned)+" planned",cls:"amber",detail:"plannedclosed"},
+    {l:"BAC compliance",v:w.bacRate.toFixed(1)+"%",s:w.bacClosed+" / "+w.bac,cls:w.bacRate>=80?"pos":"amber",detail:"bac"}
+  ].map(kpiHTML).join('');
+  // planned by subtype: closed/total
+  const sub={};rows.filter(r=>r.mgroup==='Planned').forEach(r=>{const o=sub[r.msub]=sub[r.msub]||{t:0,c:0};o.t++;if(r.status==='Closed')o.c++;});
+  const sarr=Object.entries(sub).sort((a,b)=>b[1].t-a[1].t);
+  document.getElementById('woSubBars').innerHTML=sarr.map(([k,o])=>{const p=pct(o.c,o.t);const sel=state.type.includes('Planned Maintenance - '+k)?' sel':'';return `<div class="barrow${sel}" data-sub="${esc(k)}"><div class="blab" title="${esc(k)}">${esc(k)}</div><div class="btrack"><div class="bfill" style="width:${p}%;background:var(--pos)"></div></div><div class="bnum">${o.c}/${o.t} (${p.toFixed(0)}%) <button class="dtlink" data-detail="sub:${esc(k)}" title="View details">&rarr;</button></div></div>`;}).join('')||'<div class="empty">No planned WO</div>';
+  document.querySelectorAll('#woSubBars .barrow').forEach(el=>el.onclick=(ev)=>{if(ev.target.closest('.dtlink'))return;const full='Planned Maintenance - '+el.dataset.sub;toggleSel('type',full);});
+  // by equipment
+  const eq={};rows.forEach(r=>{eq[r.equip]=(eq[r.equip]||0)+1});
+  const earr=Object.entries(eq).sort((a,b)=>b[1]-a[1]).slice(0,12);const emx=Math.max(...earr.map(x=>x[1]),1);
+  document.getElementById('woEquipBars').innerHTML=earr.map(([k,v])=>{const sel=state.equip.includes(k)?' sel':'';return `<div class="barrow${sel}" data-eq="${esc(k)}"><div class="blab" title="${esc(k)}">${esc(k)}</div><div class="btrack"><div class="bfill" style="width:${v/emx*100}%;background:var(--blue)"></div></div><div class="bnum">${nfmt(v)} <button class="dtlink" data-detail="equip:${esc(k)}" title="View details">&rarr;</button></div></div>`;}).join('')||'<div class="empty">No data</div>';
+  document.querySelectorAll('#woEquipBars .barrow').forEach(el=>el.onclick=(ev)=>{if(ev.target.closest('.dtlink'))return;toggleSel('equip',el.dataset.eq);});
+  // store table
+  const st={};rows.forEach(r=>{const o=st[r.store]=st[r.store]||{t:0,c:0,p:0,pc:0};o.t++;if(r.status==='Closed')o.c++;if(r.mgroup==='Planned'){o.p++;if(r.status==='Closed')o.pc++;}});
+  const starr=Object.entries(st).sort((a,b)=>b[1].t-a[1].t).slice(0,200);
+  document.getElementById('woStoreCount').textContent=Object.keys(st).length+" stores";
+  document.getElementById('woStoreBody').innerHTML=starr.map(([k,o])=>{const p=pct(o.pc,o.p);return `<tr><td>${esc(k)}</td><td class="num">${o.t}</td><td class="num">${o.c}</td><td class="num">${o.p}</td><td class="num">${o.pc}</td><td class="num" style="color:${p>=80?'var(--pos)':p>=50?'var(--pend)':'var(--neg)'}">${p.toFixed(0)}%</td></tr>`;}).join('')||'<tr><td colspan="6"><div class="empty">No data</div></td></tr>';
+}
+
+// ---------- BACK JOB ----------
+// Manhours per work-order ticket, summed from ALL service reports (matched by ticket no.)
+const SR_HOURS_BY_TICKET=(function(){const m={};SR.forEach(r=>{const t=(r.ticket||'').trim();if(t&&typeof r.hours==='number'){m[t]=(m[t]||0)+r.hours;}});return m;})();
+function backjobRows(){return woRows().filter(r=>r.msub.toLowerCase().replace(/\s+/g,'')==='backjob' || (r.mgroup==='Corrective' && (r.mtype||'').toLowerCase().includes('back job')));}
+function pageBackjob(){
+  const rows=backjobRows();
+  const stores=new Set(rows.map(r=>r.store)), equips=new Set(rows.map(r=>r.equip));
+  let totHrs=0,hrsKnown=0;
+  rows.forEach(r=>{const h=SR_HOURS_BY_TICKET[(r.ticket||'').trim()];if(typeof h==='number'){totHrs+=h;hrsKnown++;}});
+  document.getElementById('bjKpis').innerHTML=[
+    {l:"Back Job work orders",v:nfmt(rows.length),s:"corrective \u2013 back job",cls:"amber"},
+    {l:"Stores affected",v:nfmt(stores.size),s:"with a back job",cls:"blue"},
+    {l:"Equipment types",v:nfmt(equips.size),s:"involved",cls:"teal"},
+    {l:"Allocated manhours",v:hrsKnown?hfmt(totHrs):"\u2014",s:hrsKnown+" of "+rows.length+" matched to a report",cls:"pos"}
+  ].map(kpiHTML).join('');
+  // by store
+  const st={};rows.forEach(r=>{st[r.store]=(st[r.store]||0)+1;});
+  const sarr=Object.entries(st).sort((a,b)=>b[1]-a[1]);const smx=Math.max(...sarr.map(x=>x[1]),1);
+  document.getElementById('bjStoreBars').innerHTML=sarr.map(([k,v])=>{const sel=state.equip.length===0&&false;return `<div class="barrow" data-bjstore="${esc(k)}"><div class="blab" title="${esc(k)}">${esc(k)}</div><div class="btrack"><div class="bfill" style="width:${v/smx*100}%;background:var(--amber)"></div></div><div class="bnum">${v}</div></div>`;}).join('')||'<div class="empty">No back job work orders in view</div>';
+  // by equipment (click filters equipment)
+  const eq={};rows.forEach(r=>{eq[r.equip]=(eq[r.equip]||0)+1;});
+  const earr=Object.entries(eq).sort((a,b)=>b[1]-a[1]);const emx=Math.max(...earr.map(x=>x[1]),1);
+  document.getElementById('bjEquipBars').innerHTML=earr.map(([k,v])=>{const sel=state.equip.includes(k)?' sel':'';return `<div class="barrow${sel}" data-bjequip="${esc(k)}"><div class="blab" title="${esc(k)}">${esc(k)}</div><div class="btrack"><div class="bfill" style="width:${v/emx*100}%;background:var(--teal)"></div></div><div class="bnum">${v}</div></div>`;}).join('')||'<div class="empty">No data</div>';
+  document.querySelectorAll('#bjEquipBars .barrow').forEach(el=>el.onclick=()=>toggleSel('equip',el.dataset.bjequip));
+  // detail table
+  document.getElementById('bjCount').textContent=rows.length+(rows.length===1?" work order":" work orders");
+  const sorted=rows.slice().sort((a,b)=>(b.ts||'').localeCompare(a.ts||''));
+  document.getElementById('bjBody').innerHTML=sorted.map(r=>{
+    const h=SR_HOURS_BY_TICKET[(r.ticket||'').trim()];
+    const hcell=(typeof h==='number')?h.toFixed(2):'\u2014';
+    const sc=STATUS_COLOR[r.status]||'var(--muted)';
+    return `<tr><td class="tk">${esc(r.ticket||'')}</td><td>${esc(r.store)}</td><td>${esc(r.equip)}</td><td>${esc(r.tech||'')}</td><td class="num">${hcell}</td><td><span style="color:${sc}">${esc(r.status)}</span></td><td>${r.ts?fmtDate(r.ts):'\u2014'}</td></tr>`;
+  }).join('')||'<tr><td colspan="7"><div class="empty">No back job work orders match the current filters</div></td></tr>';
+}
+
+// ---------- HOURS ----------
+function pageHours(){
+  const rows=srRows();const s=srStats(rows);
+  // MTTR = mean on-site repair time (only rows with a valid repair span)
+  const rep=rows.filter(isCorrRepair);
+  const mttrAll=rep.length?rep.reduce((a,r)=>a+r.repair,0)/rep.length:0;
+  document.getElementById('hrKpis').innerHTML=[
+    {l:"Total maintenance hours",v:hfmt(s.totalHrs),s:s.reports+" reports",cls:"amber"},
+    {l:"PMU (utilization)",v:s.pmu.toFixed(1)+"%",s:"planned / total hrs",cls:s.pmu>=60?"pos":"amber"},
+    {l:"MTTR (mean repair time)",v:mttrAll.toFixed(2)+" h",s:rep.length+" corrective jobs",cls:"teal"},
+    {l:"Stores serviced",v:nfmt(s.stores),s:"with reports",cls:"blue"}
+  ].map(kpiHTML).join('');
+  // hours by type
+  const m={};rows.forEach(r=>{m[r.mtype||'Unspecified']=(m[r.mtype||'Unspecified']||0)+r.hours;});
+  const arr=Object.entries(m).sort((a,b)=>b[1]-a[1]);const mx=Math.max(...arr.map(x=>x[1]),1);
+  document.getElementById('hrTypeBars').innerHTML=arr.map(([k,v])=>{const planned=k.toLowerCase().includes('planned');return `<div class="barrow"><div class="blab" title="${esc(k)}">${esc(k)}</div><div class="btrack"><div class="bfill" style="width:${v/mx*100}%;background:${planned?'var(--pos)':'var(--neg)'}"></div></div><div class="bnum">${hfmt(v)}</div></div>`;}).join('')||'<div class="empty">No data</div>';
+  // hours by equipment
+  const eq={};rows.forEach(r=>{eq[r.equip]=(eq[r.equip]||0)+r.hours;});
+  const earr=Object.entries(eq).sort((a,b)=>b[1]-a[1]).slice(0,12);const emx=Math.max(...earr.map(x=>x[1]),1);
+  document.getElementById('hrEquipBars').innerHTML=earr.map(([k,v])=>`<div class="barrow"><div class="blab" title="${esc(k)}">${esc(k)}</div><div class="btrack"><div class="bfill" style="width:${v/emx*100}%;background:var(--blue)"></div></div><div class="bnum">${hfmt(v)}</div></div>`).join('')||'<div class="empty">No data</div>';
+  // MTTR by equipment (avg repair hrs), top 12 by volume
+  const me={};rep.forEach(r=>{const o=me[r.equip]=me[r.equip]||{sum:0,n:0};o.sum+=r.repair;o.n++;});
+  const mearr=Object.entries(me).sort((a,b)=>b[1].n-a[1].n).slice(0,12).map(([k,o])=>[k,o.sum/o.n,o.n]);
+  const memx=Math.max(...mearr.map(x=>x[1]),0.1);
+  document.getElementById('mttrEquipBars').innerHTML=mearr.map(([k,avg,n])=>`<div class="barrow"><div class="blab" title="${esc(k)}">${esc(k)}</div><div class="btrack"><div class="bfill" style="width:${avg/memx*100}%;background:var(--bjgreen)"></div></div><div class="bnum">${avg.toFixed(2)} h (${n})</div></div>`).join('')||'<div class="empty">No corrective repair jobs</div>';
+  // repair-time distribution buckets
+  const buckets=[["\u2264 0.5 h",0,0.5],["0.5\u20131 h",0.5,1],["1\u20132 h",1,2],["2\u20134 h",2,4],["4\u20138 h",4,8],["> 8 h",8,9999]];
+  const bc=buckets.map(([lab,lo,hi])=>[lab,rep.filter(r=>r.repair>lo-1e-9&&r.repair<=hi).length]);
+  // fix the first bucket to be inclusive of 0
+  bc[0][1]=rep.filter(r=>r.repair>=0&&r.repair<=0.5).length;
+  const bmx=Math.max(...bc.map(x=>x[1]),1);const rtot=rep.length||1;
+  const distColors=['#aac27f','#bcc873','#d9b44a','#c79a5a','#8a8a7a','#454545'];
+  document.getElementById('mttrDist').innerHTML=bc.map(([lab,n],i)=>`<div class="barrow"><div class="blab">${lab}</div><div class="btrack"><div class="bfill" style="width:${n/bmx*100}%;background:${distColors[i]||'var(--bjgreen)'}"></div></div><div class="bnum">${n} (${(n/rtot*100).toFixed(0)}%)</div></div>`).join('')||'<div class="empty">No corrective repair jobs</div>';
+  // store table (manhours + MTTR)
+  const st={};rows.forEach(r=>{const o=st[r.store]=st[r.store]||{h:0,n:0,p:0,rs:0,rn:0};o.h+=r.hours;o.n++;if(r.mgroup==='Planned')o.p+=r.hours;if(isCorrRepair(r)){o.rs+=r.repair;o.rn++;}});
+  const total=s.totalHrs||1;
+  const starr=Object.entries(st).sort((a,b)=>b[1].h-a[1].h).slice(0,200);
+  document.getElementById('hrStoreCount').textContent=Object.keys(st).length+" stores";
+  document.getElementById('hrStoreBody').innerHTML=starr.map(([k,o],i)=>{const share=o.h/total*100;const pmu=pct(o.p,o.h);const mttr=o.rn?(o.rs/o.rn).toFixed(2):'\u2014';return `<tr><td class="tk">${i+1}</td><td>${esc(k)}</td><td class="num">${o.n}</td><td class="num">${o.h.toFixed(1)}</td><td class="num" style="color:var(--amber)">${share.toFixed(1)}%</td><td class="num">${o.p.toFixed(1)}</td><td class="num">${pmu.toFixed(0)}%</td><td class="num">${mttr}</td></tr>`;}).join('')||'<tr><td colspan="8"><div class="empty">No data</div></td></tr>';
+}
+
+// ---------- TECHNICIANS ----------
+function pageTech(){
+  const wrows=woRows(),srows=srRows();
+  const t={};
+  wrows.forEach(r=>{if(r.tech==='Unassigned')return;const o=t[r.tech]=t[r.tech]||{t:0,c:0,p:0,reports:0,hrs:0};o.t++;if(r.status==='Closed')o.c++;if(r.mgroup==='Planned')o.p++;});
+  srows.forEach(r=>{if(r.tech==='Unassigned')return;const o=t[r.tech]=t[r.tech]||{t:0,c:0,p:0,reports:0,hrs:0};o.reports++;o.hrs+=r.hours;});
+  // FTFR per technician = closed / assigned (%).
+  Object.values(t).forEach(o=>{o.ftfr=pct(o.c,o.t);});
+  const arr=Object.entries(t).sort((a,b)=>b[1].ftfr-a[1].ftfr);
+  const totalAssigned=arr.reduce((s,x)=>s+x[1].t,0);
+  const totalClosed=arr.reduce((s,x)=>s+x[1].c,0);
+  const ftfrAll=pct(totalClosed,totalAssigned);
+  // top performer = highest FTFR among those with a meaningful workload
+  const ranked=[...arr].filter(x=>x[1].t>=5).sort((a,b)=>b[1].ftfr-a[1].ftfr);
+  const top=ranked.length?ranked[0]:(arr.length?arr[0]:null);
+  document.getElementById('techKpis').innerHTML=[
+    {l:"Technicians",v:arr.length,s:"with activity"},
+    {l:"Closed / assigned",v:nfmt(totalClosed)+" / "+nfmt(totalAssigned),s:"work orders",cls:"pos"},
+    {l:"FTFR (closed / assigned)",v:ftfrAll.toFixed(1)+"%",s:"overall completion",cls:ftfrAll>=80?"pos":ftfrAll>=50?"amber":"neg"},
+    {l:"Top FTFR (\u22655 WO)",v:top?esc(top[0].split(' ')[0]):'\u2014',s:top?top[1].ftfr.toFixed(0)+"% ("+top[1].c+"/"+top[1].t+")":"",cls:"amber"}
+  ].map(kpiHTML).join('');
+  document.getElementById('techBars').innerHTML=arr.slice(0,15).map(([k,o])=>{const sel=state.tech.includes(k)?' sel':'';const col=o.ftfr>=80?'var(--pos)':o.ftfr>=50?'var(--pend)':'var(--neg)';return `<div class="barrow${sel}" data-tech="${esc(k)}"><div class="blab" title="${esc(k)}">${esc(k)}</div><div class="btrack"><div class="bfill" style="width:${o.ftfr}%;background:${col}"></div></div><div class="bnum">${o.ftfr.toFixed(0)}% (${o.c}/${o.t}) <button class="dtlink" data-detail="tech:${esc(k)}" title="View details">&rarr;</button></div></div>`;}).join('')||'<div class="empty">No data</div>';
+  document.querySelectorAll('#techBars .barrow').forEach(el=>el.onclick=(ev)=>{if(ev.target.closest('.dtlink'))return;toggleSel('tech',el.dataset.tech);});
+  document.getElementById('techCount').textContent=arr.length+" technicians";
+  document.getElementById('techBody').innerHTML=arr.map(([k,o])=>{return `<tr><td>${esc(k)}</td><td class="num">${o.t}</td><td class="num">${o.c}</td><td class="num" style="color:${o.ftfr>=80?'var(--pos)':o.ftfr>=50?'var(--pend)':'var(--neg)'}">${o.ftfr.toFixed(0)}%</td><td class="num">${o.p}</td><td class="num">${o.reports}</td><td class="num">${o.hrs.toFixed(1)}</td></tr>`;}).join('')||'<tr><td colspan="7"><div class="empty">No data</div></td></tr>';
+}
+
+// ---------- TICKETS ----------
+function pageTickets(){
+  if(!TK.length){document.getElementById('tkKpis').innerHTML='<div class="kpi"><div class="lab">No ticket source</div><div class="val">\u2014</div><div class="sub">add the Equipment Concern export</div></div>';return;}
+  const rows=tkRows();const t=tkStats(rows);
+  document.getElementById('tkKpis').innerHTML=[
+    {l:"Resolution rate (overall)",v:t.rate.toFixed(1)+"%",s:t.resolved+" / "+t.total+" tickets",cls:t.rate>=80?"pos":t.rate>=50?"amber":"neg"},
+    {l:"Resolution rate (Rank A)",v:t.rankA.rate.toFixed(1)+"%",s:t.rankA.res+" / "+t.rankA.tot+" tickets",cls:t.rankA.rate>=80?"pos":t.rankA.rate>=50?"amber":"neg"},
+    {l:"Resolution rate (Rank B)",v:t.rankB.rate.toFixed(1)+"%",s:t.rankB.res+" / "+t.rankB.tot+" tickets",cls:t.rankB.rate>=80?"pos":t.rankB.rate>=50?"amber":"neg"}
+  ].map(kpiHTML).join('');
+  gauge('tkRankGauge',t.rate,'',`Resolved: <b style="color:var(--ink)">${t.resolved}</b><br>Total: <b style="color:var(--ink)">${t.total}</b><br>Rank A: <b style="color:var(--ink)">${t.rankA.rate.toFixed(0)}%</b> &middot; Rank B: <b style="color:var(--ink)">${t.rankB.rate.toFixed(0)}%</b>`);
+  const m={};rows.forEach(r=>{m[r.resStatus]=(m[r.resStatus]||0)+1;});const tot=rows.length||1;
+  const order=["Resolved","Open"];const present=order.filter(x=>m[x]);
+  document.getElementById('tkStatusSplit').innerHTML=present.map(k=>{const w=m[k]/tot*100;return `<div style="width:${w}%;background:${TKSTAT_COLOR[k]}" title="${k}: ${m[k]}">${w>8?Math.round(w)+'%':''}</div>`;}).join('')||'<div style="width:100%;background:#b4b8a6"></div>';
+  const smx=Math.max(...present.map(k=>m[k]),1);
+  document.getElementById('tkStatusBars').innerHTML=present.map(k=>`<div class="barrow"><div class="blab">${k}</div><div class="btrack"><div class="bfill" style="width:${m[k]/smx*100}%;background:${TKSTAT_COLOR[k]}"></div></div><div class="bnum">${nfmt(m[k])}</div></div>`).join('');
+  const eq={};rows.forEach(r=>{const o=eq[r.equip]=eq[r.equip]||{t:0,r:0};o.t++;if(r.resStatus==='Resolved')o.r++;});
+  const earr=Object.entries(eq).sort((a,b)=>b[1].t-a[1].t).slice(0,12);
+  document.getElementById('tkEquipBars').innerHTML=earr.map(([k,o])=>{const p=pct(o.r,o.t);const sel=state.equip.includes(k)?' sel':'';return `<div class="barrow${sel}" data-eq="${esc(k)}"><div class="blab" title="${esc(k)}">${esc(k)}</div><div class="btrack"><div class="bfill" style="width:${p}%;background:${p>=80?'var(--pos)':p>=50?'var(--pend)':'var(--neg)'}"></div></div><div class="bnum">${p.toFixed(0)}% (${o.r}/${o.t}) <button class="dtlink" data-detail="equip:${esc(k)}" title="View details">&rarr;</button></div></div>`;}).join('')||'<div class="empty">No data</div>';
+  document.querySelectorAll('#tkEquipBars .barrow').forEach(el=>el.onclick=(ev)=>{if(ev.target.closest('.dtlink'))return;toggleSel('equip',el.dataset.eq);});
+  const ranks=["Rank A","Rank B","Unranked"];
+  const rk={};rows.forEach(r=>{const o=rk[r.rank]=rk[r.rank]||{t:0,r:0};o.t++;if(r.resStatus==='Resolved')o.r++;});
+  const rmx=Math.max(...ranks.map(k=>rk[k]?rk[k].t:0),1);
+  document.getElementById('tkRankBars').innerHTML=ranks.filter(k=>rk[k]).map(k=>{const o=rk[k];const p=pct(o.r,o.t);const sel=state.rank.includes(k)?' sel':'';return `<div class="barrow${sel}" data-rank="${esc(k)}"><div class="blab">${esc(k)}</div><div class="btrack"><div class="bfill" style="width:${o.t/rmx*100}%;background:${RANK_COLOR[k]}"></div></div><div class="bnum">${o.t} &middot; ${p.toFixed(0)}%</div></div>`;}).join('')||'<div class="empty">No data</div>';
+  document.querySelectorAll('#tkRankBars .barrow').forEach(el=>el.onclick=()=>{toggleSel('rank',el.dataset.rank);});
+  // service provider - status of work
+  const pv={};rows.forEach(r=>{const o=pv[r.provider]=pv[r.provider]||{t:0,r:0,open:0};o.t++;if(r.resStatus==='Resolved')o.r++;else o.open++;});
+  const parr=Object.entries(pv).sort((a,b)=>b[1].t-a[1].t);
+  const pmx=Math.max(...parr.map(x=>x[1].t),1);
+  document.getElementById('tkProviderBars').innerHTML=parr.slice(0,14).map(([k,o])=>{const p=pct(o.r,o.t);const sel=state.provider.includes(k)?' sel':'';return `<div class="barrow${sel}" data-prov="${esc(k)}"><div class="blab" title="${esc(k)}">${esc(k)}</div><div class="btrack"><div class="bfill" style="width:${o.t/pmx*100}%;background:${p>=80?'var(--pos)':p>=50?'var(--pend)':'var(--neg)'}"></div></div><div class="bnum">${o.t} &middot; ${p.toFixed(0)}% <button class="dtlink" data-detail="prov:${esc(k)}" title="View details">&rarr;</button></div></div>`;}).join('')||'<div class="empty">No provider data</div>';
+  document.querySelectorAll('#tkProviderBars .barrow').forEach(el=>el.onclick=(ev)=>{if(ev.target.closest('.dtlink'))return;toggleSel('provider',el.dataset.prov);});
+  document.getElementById('tkProvCount').textContent=parr.length+" providers";
+  document.getElementById('tkProvBody').innerHTML=parr.map(([k,o])=>{const p=pct(o.r,o.t);return `<tr><td>${esc(k)}</td><td class="num">${o.t}</td><td class="num">${o.r}</td><td class="num">${o.open}</td><td class="num" style="color:${p>=80?'var(--pos)':p>=50?'var(--pend)':'var(--neg)'}">${p.toFixed(0)}%</td></tr>`;}).join('')||'<tr><td colspan="5"><div class="empty">No data</div></td></tr>';
+}
+
+function chips(){
+  const c=[];
+  const addArr=(l,key)=>{state[key].forEach(v=>{c.push(`<span class="chip">${l}: ${esc(v)} <span class="x" data-key="${key}" data-val="${esc(v)}">\u2715</span></span>`);});};
+  addArr('Group','group');addArr('Type','type');addArr('Equipment','equip');addArr('Technician','tech');addArr('Rank','rank');addArr('Provider','provider');addArr('Work status','tkstat');
+  if(state.from||state.to)c.push(`<span class="chip">Dates: ${(state.from?fmtDate(state.from):'start')} \u2192 ${(state.to?fmtDate(state.to):'latest')} <span class="x" data-key="daterange">\u2715</span></span>`);
+  if(state.q)c.push(`<span class="chip">Search: ${esc(state.q)} <span class="x" data-key="q">\u2715</span></span>`);
+  const box=document.getElementById('activeChips');box.innerHTML=c.join('');
+  box.querySelectorAll('.x').forEach(x=>x.onclick=()=>{
+    const key=x.dataset.key;
+    if(key==='daterange'){state.from='';state.to='';document.getElementById('fFrom').value='';document.getElementById('fTo').value='';render();return;}
+    if(key==='q'){state.q='';document.getElementById('q').value='';render();return;}
+    const v=x.dataset.val, arr=state[key], i=arr.indexOf(v);
+    if(i>=0)arr.splice(i,1);
+    syncMS(key);render();
+  });
+}
+
+// ---------- RELIABILITY ----------
+// A "failure" = a corrective-maintenance work order (Reactive / ASP / Back Job), void excluded.
+function isCorrFailure(r){
+  if(r.status==='Void')return false;
+  if(r.mgroup!=='Corrective')return false;
+  const sub=((r.msub||'')+' '+(r.mtype||'')).toLowerCase().replace(/\s+/g,'');
+  return sub.includes('reactive')||sub.includes('asp')||sub.includes('backjob');
+}
+function failureRows(){return woRows().filter(isCorrFailure);}
+function pageReliability(){
+  const rows=failureRows();
+  const total=rows.length;
+  // by equipment (pareto + repeat)
+  const byEq={}; rows.forEach(r=>{byEq[r.equip]=(byEq[r.equip]||0)+1;});
+  const eqArr=Object.entries(byEq).sort((a,b)=>b[1]-a[1]);
+  // repeat: equipment+store unit with >1 failure
+  const unit={}; rows.forEach(r=>{const k=r.equip+'||'+r.store;unit[k]=(unit[k]||0)+1;});
+  const repeatFailures=Object.values(unit).reduce((a,v)=>a+(v>1?v:0),0);
+  const repeatUnits=Object.values(unit).filter(v=>v>1).length;
+  const repeatRate=pct(repeatFailures,total);
+  // by store
+  const byStore={}; rows.forEach(r=>{const o=byStore[r.store]=byStore[r.store]||{f:0,rep:0,eq:new Set()};o.f++;o.eq.add(r.equip);});
+  Object.entries(unit).forEach(([k,v])=>{if(v>1){const store=k.split('||')[1];if(byStore[store])byStore[store].rep+=v;}});
+  const storeArr=Object.entries(byStore).sort((a,b)=>b[1].f-a[1].f);
+  const nStores=storeArr.length;
+  // repeat by equipment
+  const repByEq={}; Object.entries(unit).forEach(([k,v])=>{if(v>1){const eq=k.split('||')[0];repByEq[eq]=(repByEq[eq]||0)+v;}});
+  const repEqArr=Object.entries(repByEq).sort((a,b)=>b[1]-a[1]);
+
+  document.getElementById('relKpis').innerHTML=[
+    {l:"Total failures",v:nfmt(total),s:"corrective work orders",cls:"amber"},
+    {l:"Repeat failure rate",v:repeatRate.toFixed(1)+"%",s:nfmt(repeatFailures)+" of "+nfmt(total),cls:repeatRate<=20?"pos":repeatRate<=40?"pend":"neg"},
+    {l:"Failures / store",v:nStores?(total/nStores).toFixed(2):"\u2014",s:"avg across "+nfmt(nStores)+" stores",cls:"blue"},
+    {l:"Repeat-failure units",v:nfmt(repeatUnits),s:"equipment+store failing again",cls:"teal"}
+  ].map(kpiHTML).join('');
+
+  renderPareto(eqArr);
+
+  // store failures bars (top 12)
+  const smx=Math.max(...storeArr.map(x=>x[1].f),1);
+  document.getElementById('relStoreBars').innerHTML=storeArr.slice(0,12).map(([k,o])=>`<div class="barrow" style="cursor:default"><div class="blab" title="${esc(k)}">${esc(k)}</div><div class="btrack"><div class="bfill" style="width:${o.f/smx*100}%;background:var(--neg)"></div></div><div class="bnum">${o.f}</div></div>`).join('')||'<div class="empty">No failures in view</div>';
+
+  // repeat by equipment bars
+  const rmx=Math.max(...repEqArr.map(x=>x[1]),1);
+  document.getElementById('relRepeatBars').innerHTML=repEqArr.slice(0,12).map(([k,v])=>`<div class="barrow"><div class="blab" title="${esc(k)}">${esc(k)}</div><div class="btrack"><div class="bfill" style="width:${v/rmx*100}%;background:var(--pend)"></div></div><div class="bnum">${v}</div></div>`).join('')||'<div class="empty">No repeat failures in view</div>';
+
+  // store table
+  document.getElementById('relStoreCount').textContent=nStores+" stores";
+  document.getElementById('relStoreBody').innerHTML=storeArr.slice(0,300).map(([k,o],i)=>{const rr=pct(o.rep,o.f);return `<tr><td class="tk">${i+1}</td><td>${esc(k)}</td><td class="num">${o.f}</td><td class="num">${o.rep}</td><td class="num" style="color:${rr<=20?'var(--pos)':rr<=40?'var(--pend)':'var(--neg)'}">${rr.toFixed(0)}%</td><td class="num">${o.eq.size}</td></tr>`;}).join('')||'<tr><td colspan="6"><div class="empty">No data</div></td></tr>';
+}
+function renderPareto(eqArr){
+  if(typeof Chart==='undefined')return;
+  destroyChart('pareto');
+  const top=eqArr.slice(0,12);
+  const labels=top.map(x=>x[0]);
+  const counts=top.map(x=>x[1]);
+  const grand=eqArr.reduce((a,x)=>a+x[1],0)||1;
+  let run=0; const cum=top.map(x=>{run+=x[1];return +(run/grand*100).toFixed(1);});
+  const tc=themeColors();
+  CHARTS['pareto']=new Chart(document.getElementById('paretoChart'),{
+    data:{labels,datasets:[
+      {type:'bar',label:'Failures',data:counts,backgroundColor:tc.amber,borderColor:tc.amber,borderWidth:1,yAxisID:'y',order:2},
+      {type:'line',label:'Cumulative %',data:cum,borderColor:tc.neg,backgroundColor:tc.neg,borderWidth:2.5,tension:.25,pointRadius:3,yAxisID:'y1',order:1}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      scales:{
+        y:{beginAtZero:true,position:'left',title:{display:true,text:'Failures'},grid:{color:tc.line}},
+        y1:{beginAtZero:true,max:100,position:'right',title:{display:true,text:'Cumulative %'},ticks:{callback:v=>v+'%'},grid:{drawOnChartArea:false}},
+        x:{grid:{display:false},ticks:{maxRotation:40,minRotation:20}}
+      },
+      plugins:{legend:{position:'top',labels:{usePointStyle:true,boxWidth:8,padding:14}},
+        tooltip:{callbacks:{label:c=>c.dataset.label+': '+(c.dataset.yAxisID==='y1'?c.parsed.y+'%':c.parsed.y)}}}}
+  });
+}
+
+function render(){pageOverview();pageWo();pageBackjob();pageHours();pageTech();pageTickets();pageReliability();chips();}
+
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{state.page=t.dataset.p;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='page-'+state.page));});
+
+function buildFiltersAndDates(){
+const ALLR=WO.concat(SR);
+buildMS('fGroup','All maintenance',ALLR.map(r=>r.mgroup));
+buildMS('fType','All types',ALLR.map(r=>r.mtype));
+buildMS('fEquip','All equipment',ALLR.concat(TK).map(r=>r.equip));
+buildMS('fTech','All technicians',ALLR.map(r=>r.tech).filter(t=>t&&t!=='Unassigned'));
+buildMS('fRank','All ranks',TK.map(r=>r.rank).filter(x=>x&&x!=='Unranked'));
+buildMS('fProvider','All providers',TK.map(r=>r.provider).filter(x=>x&&x!=='Unassigned'));
+buildMS('fTkStat','All work status',TK.map(r=>r.rawStatus).filter(x=>x&&x!=='Unspecified'));
+if(!TK.length){['fRank','fProvider','fTkStat'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});}
+
+const ALL_DATES=ALLR.concat(TK).map(r=>r.ts).filter(Boolean).sort();
+const DMIN=ALL_DATES.length?ALL_DATES[0]:"",DMAX=ALL_DATES.length?ALL_DATES[ALL_DATES.length-1]:"";
+function monthEndDate(iso){if(!iso)return"";const[y,m]=iso.split("-").map(Number);const d=new Date(y,m,0).getDate();return iso.slice(0,7)+"-"+String(d).padStart(2,"0");}
+(function(){const f=document.getElementById('fFrom'),t=document.getElementById('fTo');const hi=monthEndDate(DMAX);if(DMIN){f.min=DMIN;f.max=hi;t.min=DMIN;t.max=hi;}})();
+}
+
+document.getElementById('q').oninput=e=>{state.q=e.target.value;render();};
+document.getElementById('fFrom').onchange=e=>{state.from=e.target.value;render();};
+document.getElementById('fTo').onchange=e=>{state.to=e.target.value;render();};
+document.getElementById('reset').onclick=()=>{Object.assign(state,{group:[],type:[],equip:[],tech:[],rank:[],provider:[],tkstat:[],q:"",from:"",to:""});['group','type','equip','tech','rank','provider','tkstat'].forEach(syncMS);document.getElementById('q').value='';document.getElementById('fFrom').value='';document.getElementById('fTo').value='';render();};
+
+document.getElementById('range').innerHTML=`<b>${WO.length.toLocaleString()}</b> work orders \u00b7 <b>${SR.length.toLocaleString()}</b> service reports`+(TK.length?` \u00b7 <b>${TK.length.toLocaleString()}</b> tickets`:'')+` \u00b7 ${DMIN?fmtDate(DMIN):'\u2014'} \u2192 ${DMAX?fmtDate(DMAX):'\u2014'}`;
+
+// ---------- EXPORT TO EXCEL ----------
+const TABLE_REG=[];   // {sheetName, ref, cols} collected for native-table injection
+function colLetter(n){let s="";n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
+function aoaSheet(rows){return XLSX.utils.aoa_to_sheet(rows);}
+function setCols(ws,widths){ws['!cols']=widths.map(w=>({wch:w}));}
+// append a sheet that becomes a native Excel Table (header row = first row), frozen + filtered
+function addTableSheet(wb,name,headers,rows,widths){
+  const aoa=[headers,...rows];
+  const ws=aoaSheet(aoa);
+  setCols(ws,widths||headers.map(()=>16));
+  ws['!freeze']={ySplit:1};
+  const lastCol=colLetter(headers.length-1), lastRow=aoa.length;
+  ws['!autofilter']={ref:"A1:"+lastCol+lastRow};
+  XLSX.utils.book_append_sheet(wb,ws,name);
+  // unique, Excel-safe table name
+  const tname="tbl"+name.replace(/[^A-Za-z0-9]/g,"");
+  TABLE_REG.push({sheetName:name,ref:"A1:"+lastCol+lastRow,cols:headers.slice(),tname:tname});
+  return ws;
+}
+
+function buildExport(){
+  const wb=XLSX.utils.book_new();
+  const w=woStats(woRows()), s=srStats(srRows());
+  const tk=TK.length?tkStats(tkRows()):null;
+
+  const fl=[];
+  const pushArr=(lab,arr)=>{if(arr&&arr.length)fl.push(lab+"="+arr.join("|"));};
+  pushArr("Group",state.group); pushArr("Type",state.type); pushArr("Equipment",state.equip);
+  pushArr("Technician",state.tech); pushArr("Rank",state.rank); pushArr("Provider",state.provider);
+  pushArr("WorkStatus",state.tkstat);
+  if(state.from)fl.push("From="+state.from); if(state.to)fl.push("To="+state.to);
+  if(state.q)fl.push("Search="+state.q);
+  const filterText=fl.length?fl.join("; "):"None (all data)";
+
+  // 1) KPI SUMMARY
+  const kpi=[
+    ["Maintenance Performance \u2014 KPI Summary"],
+    ["Generated","live"],
+    ["Filters applied",filterText],
+    [],
+    ["KPI","Value","Numerator","Denominator","Source"],
+    ["PMC \u2014 Planned Maintenance Compliance",(w.pmc/100),w.plannedClosed,w.planned,"Work Orders"],
+    ["BAC Compliance",(w.bacRate/100),w.bacClosed,w.bac,"Work Orders"],
+    ["FTFR \u2014 Closed / Assigned",(w.ftfr/100),w.assignedClosed,w.assigned,"Work Orders"],
+    ["PMU \u2014 Planned Maintenance Utilization",(s.pmu/100),Math.round(s.plannedHrs),Math.round(s.totalHrs),"Service Reports"],
+  ];
+  if(tk){
+    kpi.push(["Ticket Resolution Rate (Overall)",(tk.rate/100),tk.resolved,tk.total,"Equipment Concern"]);
+    kpi.push(["Ticket Resolution Rate (Rank A)",(tk.rankA.rate/100),tk.rankA.res,tk.rankA.tot,"Equipment Concern"]);
+    kpi.push(["Ticket Resolution Rate (Rank B)",(tk.rankB.rate/100),tk.rankB.res,tk.rankB.tot,"Equipment Concern"]);
+  }
+  kpi.push([]);
+  kpi.push(["Total work orders",w.total]);
+  kpi.push(["Closed work orders",w.closed]);
+  kpi.push(["Total maintenance hours",Math.round(s.totalHrs)]);
+  kpi.push(["Service reports",s.reports]);
+  const repAll=srRows().filter(isCorrRepair);
+  const mttrAll=repAll.length?repAll.reduce((a,r)=>a+r.repair,0)/repAll.length:0;
+  kpi.push(["MTTR \u2014 mean repair time (h), corrective only",Math.round(mttrAll*100)/100,repAll.length,"timed corrective jobs","Service Reports"]);
+  const ksheet=aoaSheet(kpi); setCols(ksheet,[42,14,14,14,18]);
+  ["B6","B7","B8","B9","B10","B11","B12"].forEach(c=>{if(ksheet[c]&&typeof ksheet[c].v==='number'&&ksheet[c].v<=1){ksheet[c].z='0.0%';}});
+  XLSX.utils.book_append_sheet(wb,ksheet,"KPI Summary");
+
+  // 2) WO STATUS + MIX
+  const wr=woRows();
+  const sm={}; wr.forEach(r=>{sm[r.status]=(sm[r.status]||0)+1;});
+  const statusRows=[["Work Order Status","Count","Share"]];
+  const stot=wr.length||1;
+  STATUS_ORDER.filter(k=>sm[k]).forEach(k=>statusRows.push([k,sm[k],sm[k]/stot]));
+  statusRows.push([]); statusRows.push(["Maintenance Mix","Count","Share"]);
+  const gm={}; wr.forEach(r=>{gm[r.mgroup]=(gm[r.mgroup]||0)+1;});
+  Object.entries(gm).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>statusRows.push([k,v,v/stot]));
+  const wsStatus=aoaSheet(statusRows); setCols(wsStatus,[26,10,10]);
+  statusRows.forEach((row,i)=>{if(typeof row[2]==='number'){const c="C"+(i+1);if(wsStatus[c])wsStatus[c].z='0.0%';}});
+  XLSX.utils.book_append_sheet(wb,wsStatus,"WO Status & Mix");
+
+  // 3) COMPLIANCE BY STORE
+  const st={}; wr.forEach(r=>{const o=st[r.store]=st[r.store]||{t:0,c:0,p:0,pc:0};o.t++;if(r.status==='Closed')o.c++;if(r.mgroup==='Planned'){o.p++;if(r.status==='Closed')o.pc++;}});
+  const storeBody=Object.entries(st).sort((a,b)=>b[1].t-a[1].t).map(([k,o])=>[k,o.t,o.c,o.p,o.pc,o.p?o.pc/o.p:0]);
+  const wsStore=addTableSheet(wb,"Compliance by Store",["Store","Total WO","Closed","Planned WO","Planned Closed","PMC %"],storeBody,[34,10,9,11,13,9]);
+  for(let i=2;i<=storeBody.length+1;i++){const c="F"+i;if(wsStore[c])wsStore[c].z='0.0%';}
+
+  // 4) MANHOURS BY STORE
+  const sr2=srRows();
+  const hst={}; sr2.forEach(r=>{const o=hst[r.store]=hst[r.store]||{h:0,n:0,p:0,rs:0,rn:0};o.h+=r.hours;o.n++;if(r.mgroup==='Planned')o.p+=r.hours;if(isCorrRepair(r)){o.rs+=r.repair;o.rn++;}});
+  const tot=s.totalHrs||1;
+  const hBody=Object.entries(hst).sort((a,b)=>b[1].h-a[1].h).map(([k,o])=>[k,o.n,Math.round(o.h*100)/100,o.h/tot,Math.round(o.p*100)/100,o.h?o.p/o.h:0,o.rn?Math.round(o.rs/o.rn*100)/100:""]);
+  const wsHh=addTableSheet(wb,"Manhours by Store",["Store","Reports","Manhours","% of Total","Planned hrs","PMU %","MTTR (h)"],hBody,[34,9,11,11,11,9,10]);
+  for(let i=2;i<=hBody.length+1;i++){["D","F"].forEach(col=>{const c=col+i;if(wsHh[c])wsHh[c].z='0.0%';});}
+
+  const ht={}; sr2.forEach(r=>{ht[r.mtype||'Unspecified']=(ht[r.mtype||'Unspecified']||0)+r.hours;});
+  const he={}; sr2.forEach(r=>{he[r.equip]=(he[r.equip]||0)+r.hours;});
+  const meq={}; sr2.forEach(r=>{if(isCorrRepair(r)){const o=meq[r.equip]=meq[r.equip]||{sum:0,n:0};o.sum+=r.repair;o.n++;}});
+  const hcRows=[["Maintenance Type","Hours"]];
+  Object.entries(ht).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>hcRows.push([k,Math.round(v*100)/100]));
+  hcRows.push([]); hcRows.push(["Equipment","Hours","MTTR (h)","Timed jobs"]);
+  Object.entries(he).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>{const m=meq[k];hcRows.push([k,Math.round(v*100)/100,m?Math.round(m.sum/m.n*100)/100:"",m?m.n:""]);});
+  const wsHC=aoaSheet(hcRows); setCols(wsHC,[30,12,10,11]);
+  XLSX.utils.book_append_sheet(wb,wsHC,"Hours by Type & Equip");
+
+  // 5) TECHNICIANS
+  const tt={};
+  wr.forEach(r=>{if(r.tech==='Unassigned')return;const o=tt[r.tech]=tt[r.tech]||{t:0,c:0,p:0,reports:0,hrs:0};o.t++;if(r.status==='Closed')o.c++;if(r.mgroup==='Planned')o.p++;});
+  sr2.forEach(r=>{if(r.tech==='Unassigned')return;const o=tt[r.tech]=tt[r.tech]||{t:0,c:0,p:0,reports:0,hrs:0};o.reports++;o.hrs+=r.hours;});
+  const techBody=Object.entries(tt).sort((a,b)=>(b[1].t?b[1].c/b[1].t:0)-(a[1].t?a[1].c/a[1].t:0)).map(([k,o])=>[k,o.t,o.c,o.t?o.c/o.t:0,o.p,o.reports,Math.round(o.hrs*100)/100]);
+  const wsT=addTableSheet(wb,"Technicians (FTFR)",["Technician","Total WO","Closed","FTFR %","Planned","Reports","Manhours"],techBody,[26,10,9,9,9,9,11]);
+  for(let i=2;i<=techBody.length+1;i++){const c="D"+i;if(wsT[c])wsT[c].z='0.0%';}
+
+  // 6) TICKETS
+  if(tk){
+    const tr=tkRows();
+    const rkRows=[["Ticket Resolution by Rank","Tickets","Resolved","Resolution %"]];
+    ["Rank A","Rank B","Unranked"].forEach(rk=>{const sub=tr.filter(r=>r.rank===rk);if(sub.length){const res=sub.filter(r=>r.resStatus==='Resolved').length;rkRows.push([rk,sub.length,res,res/sub.length]);}});
+    rkRows.push([]); rkRows.push(["Resolution by Equipment","Tickets","Resolved","Resolution %"]);
+    const eq={}; tr.forEach(r=>{const o=eq[r.equip]=eq[r.equip]||{t:0,r:0};o.t++;if(r.resStatus==='Resolved')o.r++;});
+    Object.entries(eq).sort((a,b)=>b[1].t-a[1].t).forEach(([k,o])=>rkRows.push([k,o.t,o.r,o.t?o.r/o.t:0]));
+    const wsTK=aoaSheet(rkRows); setCols(wsTK,[34,9,9,12]);
+    rkRows.forEach((row,i)=>{if(typeof row[3]==='number'){const c="D"+(i+1);if(wsTK[c])wsTK[c].z='0.0%';}});
+    XLSX.utils.book_append_sheet(wb,wsTK,"Ticket Resolution");
+
+    const pv={}; tr.forEach(r=>{const o=pv[r.provider]=pv[r.provider]||{t:0,r:0,open:0};o.t++;if(r.resStatus==='Resolved')o.r++;else o.open++;});
+    const pvBody=Object.entries(pv).sort((a,b)=>b[1].t-a[1].t).map(([k,o])=>[k,o.t,o.r,o.open,o.t?o.r/o.t:0]);
+    const wsPV=addTableSheet(wb,"Service Providers",["Service Provider","Tickets","Resolved","Open","Resolution %"],pvBody,[46,9,9,8,12]);
+    for(let i=2;i<=pvBody.length+1;i++){const c="E"+i;if(wsPV[c])wsPV[c].z='0.0%';}
+
+    const sw={}; tr.forEach(r=>{sw[r.rawStatus]=(sw[r.rawStatus]||0)+1;});
+    const swRows=[["Status of Work","Tickets","Share"]];
+    const swtot=tr.length||1;
+    Object.entries(sw).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>swRows.push([k,v,v/swtot]));
+    const wsSW=aoaSheet(swRows); setCols(wsSW,[34,10,10]);
+    for(let i=2;i<=swRows.length;i++){const c="C"+i;if(wsSW[c])wsSW[c].z='0.0%';}
+    XLSX.utils.book_append_sheet(wb,wsSW,"Status of Work");
+  }
+
+  // ---- CROSS-TAB SUMMARY SHEETS (pivot-style, pre-built) ----
+  // Equipment x WO status (counts)
+  (function(){
+    const wr=woRows();
+    const statuses=STATUS_ORDER.filter(s=>wr.some(r=>r.status===s));
+    const eqset={}; wr.forEach(r=>{eqset[r.equip]=eqset[r.equip]||{};eqset[r.equip][r.status]=(eqset[r.equip][r.status]||0)+1;});
+    const eqList=Object.entries(eqset).map(([k,o])=>[k,Object.values(o).reduce((a,b)=>a+b,0)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,20);
+    const headers=["Equipment",...statuses,"Total"];
+    const rows=eqList.map(eq=>{const o=eqset[eq];const cells=statuses.map(s=>o[s]||0);return [eq,...cells,cells.reduce((a,b)=>a+b,0)];});
+    if(rows.length)addTableSheet(wb,"Pivot Equip x Status",headers,rows,[28,...statuses.map(()=>11),10]);
+  })();
+  // Store x Month (work order counts)
+  (function(){
+    const wr=woRows();
+    const months=[...new Set(wr.map(r=>r.month).filter(Boolean))].sort();
+    if(!months.length)return;
+    const sset={}; wr.forEach(r=>{if(!r.month)return;sset[r.store]=sset[r.store]||{};sset[r.store][r.month]=(sset[r.store][r.month]||0)+1;});
+    const stList=Object.entries(sset).map(([k,o])=>[k,Object.values(o).reduce((a,b)=>a+b,0)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,25);
+    const mlab=m=>{const[y,mm]=m.split('-');return ({"01":"Jan","02":"Feb","03":"Mar","04":"Apr","05":"May","06":"Jun","07":"Jul","08":"Aug","09":"Sep","10":"Oct","11":"Nov","12":"Dec"}[mm])+" "+y.slice(2);};
+    const headers=["Store",...months.map(mlab),"Total"];
+    const rows=stList.map(st=>{const o=sset[st];const cells=months.map(m=>o[m]||0);return [st,...cells,cells.reduce((a,b)=>a+b,0)];});
+    if(rows.length)addTableSheet(wb,"Pivot Store x Month",headers,rows,[30,...months.map(()=>9),10]);
+  })();
+  // Provider x resolution (tickets)
+  if(TK.length){
+    const tr=tkRows();
+    const pset={}; tr.forEach(r=>{pset[r.provider]=pset[r.provider]||{Resolved:0,Open:0};if(r.resStatus==='Resolved')pset[r.provider].Resolved++;else pset[r.provider].Open++;});
+    const headers=["Service Provider","Resolved","Open","Total","Resolution %"];
+    const rows=Object.entries(pset).map(([k,o])=>[k,o.Resolved,o.Open,o.Resolved+o.Open,(o.Resolved+o.Open)?o.Resolved/(o.Resolved+o.Open):0]).sort((a,b)=>b[3]-a[3]);
+    if(rows.length){const ws=addTableSheet(wb,"Pivot Provider x Result",headers,rows,[44,11,9,9,13]);for(let i=2;i<=rows.length+1;i++){const c="E"+i;if(ws[c])ws[c].z='0.0%';}}
+  }
+
+  const d=new Date();
+  const stamp=d.getFullYear()+("0"+(d.getMonth()+1)).slice(-2)+("0"+d.getDate()).slice(-2);
+  const fname="maintenance_dashboard_"+stamp+".xlsx";
+  // Post-process with JSZip to inject native Excel Tables (1-click pivot + banded styling)
+  finalizeWorkbook(wb,fname);
+}
+
+// Inject native Excel Tables into the SheetJS workbook, then download.
+async function finalizeWorkbook(wb,fname){
+  const fallback=()=>XLSX.writeFile(wb,fname);
+  try{
+    if(typeof JSZip==='undefined'){fallback();return;}
+    const ab=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+    const zip=await JSZip.loadAsync(ab);
+    // map sheet display names -> sheetN.xml via workbook + rels
+    const wbXml=await zip.file('xl/workbook.xml').async('string');
+    const relsXml=await zip.file('xl/_rels/workbook.xml.rels').async('string');
+    const relMap={}; relsXml.replace(/<Relationship\b[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"[^>]*\/>/g,(m,id,tgt)=>{relMap[id]=tgt;return m;});
+    const sheetFile={}; let order=[];
+    wbXml.replace(/<sheet\b[^>]*name="([^"]+)"[^>]*r:id="([^"]+)"[^>]*\/>/g,(m,nm,rid)=>{let tgt=relMap[rid]||'';tgt=tgt.replace(/^\/?xl\//,'').replace(/^worksheets\//,'');sheetFile[nm]='xl/worksheets/'+tgt.split('/').pop();order.push(nm);return m;});
+    let tid=0, ctAdds='';
+    for(const t of TABLE_REG){
+      const sf=sheetFile[t.sheetName]; if(!sf||!zip.file(sf))continue;
+      tid++;
+      const base=sf.split('/').pop();              // sheetN.xml
+      const colsXml=t.cols.map((c,i)=>`<tableColumn id="${i+1}" name="${String(c).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}"/>`).join('');
+      const tableXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`+
+        `<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="${tid}" name="${t.tname}" displayName="${t.tname}" ref="${t.ref}" totalsRowShown="0">`+
+        `<autoFilter ref="${t.ref}"/><tableColumns count="${t.cols.length}">${colsXml}</tableColumns>`+
+        `<tableStyleInfo name="TableStyleMedium2" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/></table>`;
+      zip.file(`xl/tables/table${tid}.xml`,tableXml);
+      zip.file(`xl/worksheets/_rels/${base}.rels`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdTbl${tid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table${tid}.xml"/></Relationships>`);
+      let sx=await zip.file(sf).async('string');
+      if(!sx.includes('xmlns:r=')) sx=sx.replace('<worksheet ','<worksheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ');
+      // freeze the header row (row 1) if not already present
+      if(!sx.includes('<pane ')){
+        const paneXml='<sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView>';
+        if(/<sheetViews>[\s\S]*?<\/sheetViews>/.test(sx)){
+          sx=sx.replace(/<sheetViews>[\s\S]*?<\/sheetViews>/,'<sheetViews>'+paneXml+'</sheetViews>');
+        }else{
+          sx=sx.replace('<sheetData','<sheetViews>'+paneXml+'</sheetViews><sheetData');
+        }
+      }
+      if(!sx.includes('tableParts')) sx=sx.replace('</worksheet>',`<tableParts count="1"><tablePart r:id="rIdTbl${tid}"/></tableParts></worksheet>`);
+      zip.file(sf,sx);
+      ctAdds+=`<Override PartName="/xl/tables/table${tid}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>`;
+    }
+    if(ctAdds){
+      let ct=await zip.file('[Content_Types].xml').async('string');
+      ct=ct.replace('</Types>',ctAdds+'</Types>');
+      zip.file('[Content_Types].xml',ct);
+    }
+    const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=fname;a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+  }catch(e){console.error('table injection failed, plain export:',e);fallback();}
+}
+
+document.getElementById('export').onclick=function(){
+  if(typeof XLSX==='undefined'){alert("The Excel library didn't load, so export isn't available in this copy.");return;}
+  const btn=this; btn.disabled=true; const orig=btn.textContent; btn.textContent="Preparing\u2026";
+  setTimeout(async()=>{try{await buildExport();}catch(e){alert("Export failed: "+e.message);}btn.disabled=false;btn.textContent=orig;},30);
+};
+
+// ---------- WORD REPORT (in-browser, current view) ----------
+// ---- recommendation thresholds (mirror of make_report.THRESHOLDS; adjust to match) ----
+const THRESHOLDS={
+  closure_excellent:95,closure_low:85,
+  backlog_high:60,backlog_critical:120,
+  pm_excellent:95,pm_low:90,
+  reactive_high:60,
+  repeat_recurring:3,repeat_chronic:5,
+  espresso_share:30,grinder_share:15,
+  tech_low:60,tech_high:150,
+  overtime_pct:20,
+  store_high_mult:2.0,
+  vol_high_pct:20,
+  vendor_low:85,vendor_strong:95,
+  mttr_target:2.0,
+  fail_trend_pct:15,
+  status_closure_healthy:95,status_closure_attention:85,
+  status_backlog_healthy:60,status_backlog_attention:120,
+  status_pm_healthy:95,status_pm_attention:85,
+  status_repeat_healthy:15,status_repeat_attention:30,
+};
+const MLAB=mo=>{const[y,mm]=mo.split('-');return ({"01":"Jan","02":"Feb","03":"Mar","04":"Apr","05":"May","06":"Jun","07":"Jul","08":"Aug","09":"Sep","10":"Oct","11":"Nov","12":"Dec"}[mm])+" "+y.slice(2);};
+function daysInMonth(mo){const[y,m]=mo.split('-').map(Number);return new Date(y,m,0).getDate();}
+function isPartial(mo,rows){let maxd=0;rows.forEach(r=>{if(r.month===mo&&r.ts){const d=parseInt(r.ts.slice(8,10),10);if(d>maxd)maxd=d;}});return maxd<daysInMonth(mo)*0.85;}
+function lastCompleteMonth(rows){const ms=[...new Set(rows.filter(r=>r.month).map(r=>r.month))].sort();for(let i=ms.length-1;i>=0;i--){if(!isPartial(ms[i],rows))return ms[i];}return ms.length?ms[ms.length-1]:null;}
+function repeatRate(rows,isTk){const c={};rows.forEach(r=>{if(isTk?r.resStatus==='Void':r.status==='Void')return;const k=(r.equip||'')+'|'+(r.store||'');c[k]=(c[k]||0)+1;});const keys=Object.keys(c);if(!keys.length)return 0;const rep=keys.filter(k=>c[k]>1).length;return rep/keys.length*100;}
+function latestBacklog(woR,tkR){const all=woR.concat(tkR||[]);const last=lastCompleteMonth(all);if(!last)return[0,null];let n=woR.filter(r=>r.month===last&&r.status!=='Closed'&&r.status!=='Void').length;if(tkR)n+=tkR.filter(r=>r.month===last&&r.resStatus!=='Resolved'&&r.resStatus!=='Void').length;return[n,last];}
+
+function computeStatus(){
+  const T=THRESHOLDS;
+  const w=woStats(woRows());
+  const woAll=WO.filter(matchCommon), tkAll=TK.length?TK.filter(matchTicket):[];
+  const [backlog]=latestBacklog(woAll,TK.length?tkAll:null);
+  const rep=repeatRate(TK.length?tkAll:woAll, TK.length>0);
+  const tierHi=(v,h,a)=>v>=h?0:v>=a?1:2;          // higher better
+  const tierLo=(v,h,a)=>v<=h?0:v<=a?1:2;          // lower better
+  const scores=[
+    tierHi(w.pmc,T.status_closure_healthy,T.status_closure_attention),
+    tierLo(backlog,T.status_backlog_healthy,T.status_backlog_attention),
+    tierHi(w.pmc,T.status_pm_healthy,T.status_pm_attention),
+    tierLo(rep,T.status_repeat_healthy,T.status_repeat_attention),
+  ];
+  const worst=Math.max(...scores);
+  const label=["HEALTHY","NEEDS ATTENTION","CRITICAL"][worst];
+  const blurb={
+    "HEALTHY":"Overall maintenance performance remains stable during the reporting period. Closure rates are within target and no significant increase in equipment failures was observed. Continued adherence to preventive maintenance schedules is recommended to sustain asset reliability and operational efficiency.",
+    "NEEDS ATTENTION":"Maintenance performance remains acceptable; however, several indicators require attention, including increasing reactive maintenance activities, recurring equipment failures, and growing service backlog. Targeted corrective actions should be implemented to prevent further deterioration in asset performance.",
+    "CRITICAL":"Maintenance performance is below target due to elevated backlog, increasing equipment failures, prolonged equipment downtime, and reduced closure efficiency. Immediate intervention is recommended through backlog reduction initiatives, root cause analysis, manpower optimization, and preventive maintenance reinforcement."
+  }[label];
+  return {label,blurb,closure:w.pmc,backlog,pm:w.pmc,repeatRate:rep};
+}
+
+function reportInsights(){
+  const T=THRESHOLDS;
+  const w=woStats(woRows()), s=srStats(srRows()), tk=TK.length?tkStats(tkRows()):null;
+  const woR=woRows(), srR=srRows(), tkR=TK.length?tkRows():[];
+  const out=[];
+  // ticket management
+  if(tk){
+    const nv=tkR.filter(r=>r.resStatus!=='Void');
+    const bm={};nv.forEach(r=>{if(r.month)bm[r.month]=(bm[r.month]||0)+1;});
+    const cmonth=lastCompleteMonth(woR.concat(tkR));
+    const keys=Object.keys(bm);
+    if(keys.length>=2&&bm[cmonth]!=null){
+      const others=keys.filter(m=>m!==cmonth);
+      const cur=bm[cmonth], hist=others.reduce((a,m)=>a+bm[m],0)/others.length;
+      if(hist>0&&cur>hist*(1+T.vol_high_pct/100))out.push({sev:"watch",cat:"Ticket Volume",finding:"Ticket volume in "+MLAB(cmonth)+" ("+cur+") exceeds the historical average ("+hist.toFixed(0)+") by more than "+T.vol_high_pct+"%.",action:"Review recurring equipment failures and assess preventive maintenance compliance to reduce reactive activity."});
+    }
+    if(tk.rate<T.closure_low)out.push({sev:"high",cat:"Closure Rate",finding:"Ticket closure rate is "+tk.rate.toFixed(1)+"%, below the "+T.closure_low+"% target.",action:"Review technician allocation, parts availability, and service-provider responsiveness to improve resolution efficiency."});
+    else if(tk.rate>=T.closure_excellent)out.push({sev:"good",cat:"Closure Rate",finding:"Ticket closure rate is excellent at "+tk.rate.toFixed(1)+"%.",action:"Current maintenance processes are effective and should be maintained."});
+  }
+  // backlog
+  const [backlog,bmonth]=latestBacklog(woR,TK.length?tkR:null);
+  const mlab=bmonth?MLAB(bmonth):"the latest period";
+  if(backlog>T.backlog_critical)out.push({sev:"high",cat:"Backlog",finding:"Open items in "+mlab+" (last complete month) have reached a critical backlog of "+backlog.toLocaleString()+".",action:"Immediate intervention is required to prevent service delays and operational disruptions."});
+  else if(backlog>T.backlog_high)out.push({sev:"watch",cat:"Backlog",finding:"Open backlog in "+mlab+" (last complete month) is elevated at "+backlog.toLocaleString()+" items.",action:"Prioritize aging work orders and deploy additional manpower to prevent further accumulation."});
+  // equipment reliability
+  if(tk){
+    const nv=tkR.filter(r=>r.resStatus!=='Void');const total=nv.length||1;const eq={};
+    nv.forEach(r=>{eq[r.equip]=(eq[r.equip]||0)+1;});
+    let esp=0,grd=0;Object.keys(eq).forEach(k=>{const lk=k.toLowerCase();if(lk.includes('espresso'))esp+=eq[k];if(lk.includes('grinder'))grd+=eq[k];});
+    if(esp/total*100>T.espresso_share)out.push({sev:"watch",cat:"Equipment Reliability",finding:"Espresso machines account for "+(esp/total*100).toFixed(0)+"% of tickets ("+esp.toLocaleString()+"), above the "+T.espresso_share+"% threshold.",action:"Review operator practices, preventive maintenance schedules, and component replacement cycles to improve reliability."});
+    if(grd/total*100>T.grinder_share)out.push({sev:"watch",cat:"Equipment Reliability",finding:"Coffee grinders account for "+(grd/total*100).toFixed(0)+"% of tickets ("+grd.toLocaleString()+"), above the "+T.grinder_share+"% threshold.",action:"Reinforce cleaning procedures and calibration checks; inspect burr-assembly wear."});
+  }
+  // repeat/chronic failures
+  if(tk){
+    const u={};tkR.forEach(r=>{if(r.resStatus!=='Void'){const k=r.equip+'|'+r.store;u[k]=(u[k]||0)+1;}});
+    const chronic=Object.entries(u).filter(([k,v])=>v>T.repeat_chronic).sort((a,b)=>b[1]-a[1]);
+    const recurring=Object.entries(u).filter(([k,v])=>v>T.repeat_recurring&&v<=T.repeat_chronic);
+    if(chronic.length){const[k,v]=chronic[0];const[eq,store]=k.split('|');out.push({sev:"high",cat:"Repeat Failures",finding:eq+" at "+store+" has "+v+" tickets \u2014 chronic reliability issues (>"+T.repeat_chronic+"). "+chronic.length+" unit(s) at this level.",action:"Evaluate asset replacement or major overhaul; conduct root-cause analysis on the worst offenders."});}
+    else if(recurring.length)out.push({sev:"watch",cat:"Repeat Failures",finding:recurring.length+" equipment-location unit(s) show repeat failures (>"+T.repeat_recurring+" tickets).",action:"Conduct root-cause analysis to decide whether replacement is more cost-effective than repeated repairs."});
+  }
+  // maintenance strategy
+  const nvwo=woR.filter(r=>r.status!=='Void');
+  if(nvwo.length){
+    const corr=nvwo.filter(r=>r.mgroup==='Corrective').length;const reactive=corr/nvwo.length*100;
+    if(reactive>T.reactive_high)out.push({sev:"watch",cat:"Maintenance Strategy",finding:"Reactive (corrective) work is "+reactive.toFixed(0)+"% of work orders, above the "+T.reactive_high+"% threshold.",action:"Increase preventive and condition-based maintenance coverage to reduce downtime and repair costs."});
+  }
+  if(w.planned>=30){
+    if(w.pmc<T.pm_low)out.push({sev:w.pmc<80?"high":"watch",cat:"PM Compliance",finding:"PM completion is "+w.pmc.toFixed(1)+"%, below the "+T.pm_low+"% target.",action:"Delayed preventive maintenance raises breakdown risk; prioritize closing planned work orders."});
+    else if(w.pmc>=T.pm_excellent)out.push({sev:"good",cat:"PM Compliance",finding:"PM compliance is excellent at "+w.pmc.toFixed(1)+"%.",action:"Sustains equipment reliability and reduced reactive activity \u2014 keep it up."});
+  }
+  // technician productivity + overtime
+  const techs={};nvwo.forEach(r=>{if(r.tech&&r.tech!=='Unassigned'&&r.status==='Closed')techs[r.tech]=(techs[r.tech]||0)+1;});
+  const tkeys=Object.keys(techs);
+  if(tkeys.length){
+    const avg=tkeys.reduce((a,k)=>a+techs[k],0)/tkeys.length;
+    if(avg<T.tech_low)out.push({sev:"watch",cat:"Technician Productivity",finding:"Average closed work orders per technician is "+avg.toFixed(0)+", below "+T.tech_low+".",action:"Review travel time, parts availability, and workload balancing across the team."});
+    else if(avg>T.tech_high)out.push({sev:"good",cat:"Technician Productivity",finding:"Technician productivity is strong ("+avg.toFixed(0)+" closed per technician).",action:"Current workload distribution and planning appear effective."});
+  }
+  if(s.plannedHrs>0&&s.totalHrs>s.plannedHrs*(1+T.overtime_pct/100))out.push({sev:"watch",cat:"Workload",finding:"Total maintenance hours ("+Math.round(s.totalHrs).toLocaleString()+") exceed planned hours ("+Math.round(s.plannedHrs).toLocaleString()+") by more than "+T.overtime_pct+"%.",action:"Evaluate staffing levels and workload distribution to avoid technician fatigue and service delays."});
+  // MTTR
+  const rep=srR.filter(r=>typeof r.repair==='number');
+  if(rep.length>=20){const mttr=rep.reduce((a,r)=>a+r.repair,0)/rep.length;if(mttr>T.mttr_target)out.push({sev:"watch",cat:"MTTR",finding:"Mean repair time is "+mttr.toFixed(2)+"h, above the "+T.mttr_target+"h target.",action:"Review troubleshooting procedures, technician training, and spare-parts availability to cut restoration time."});}
+  // store-level
+  const src=tk?tkR:nvwo;const sc={};src.forEach(r=>{if(tk&&r.resStatus==='Void')return;sc[r.store]=(sc[r.store]||0)+1;});
+  const sk=Object.keys(sc);
+  if(sk.length>=3){
+    const net=sk.reduce((a,k)=>a+sc[k],0)/sk.length;
+    const worst=sk.reduce((a,k)=>sc[k]>sc[a]?k:a);
+    if(sc[worst]>net*T.store_high_mult)out.push({sev:"watch",cat:"Store",finding:worst+" generated "+sc[worst].toLocaleString()+" concerns \u2014 over "+T.store_high_mult.toFixed(0)+"\u00d7 the network average ("+net.toFixed(0)+").",action:"Conduct an operational audit focusing on equipment usage, cleaning practices, and environmental conditions at this store."});
+  }
+  // service provider
+  if(tk){
+    const pv={};tkR.forEach(r=>{if(r.resStatus==='Void')return;const o=pv[r.provider]=pv[r.provider]||[0,0];o[0]++;if(r.resStatus==='Resolved')o[1]++;});
+    const provs=Object.entries(pv).filter(([k,v])=>v[0]>=20&&k!=='Unassigned').map(([k,v])=>[k,v[1]/v[0]*100,v[0]]).sort((a,b)=>a[1]-b[1]);
+    for(const[k,rate,n]of provs){if(rate<T.vendor_low){out.push({sev:rate<50?"high":"watch",cat:"Service Provider",finding:k+" resolves "+rate.toFixed(0)+"% of its "+n.toLocaleString()+" tickets, below the "+T.vendor_low+"% SLA level.",action:"Hold a performance-review meeting and agree a corrective action plan; redistribute volume if it persists."});break;}}
+  }
+  // failure trend (complete months)
+  if(tk){
+    const bm={};tkR.forEach(r=>{if(r.resStatus!=='Void'&&r.month)bm[r.month]=(bm[r.month]||0)+1;});
+    const ms=Object.keys(bm).sort().filter(m=>!isPartial(m,woR.concat(tkR)));
+    if(ms.length>=2&&bm[ms[ms.length-2]]>0){const g=(bm[ms[ms.length-1]]-bm[ms[ms.length-2]])/bm[ms[ms.length-2]]*100;if(g>T.fail_trend_pct)out.push({sev:"watch",cat:"Failure Trend",finding:"Tickets rose "+g.toFixed(0)+"% month-over-month ("+MLAB(ms[ms.length-2])+"\u2192"+MLAB(ms[ms.length-1])+").",action:"Conduct failure analysis to identify recurring failure modes and implement permanent corrective actions."});}
+  }
+  // PMC trend
+  const d=monthlySeries();const pts=[];d.months.forEach((mo,i)=>{if(d.pmc[i]!=null)pts.push([mo,d.pmc[i]]);});
+  const last=pts.slice(-3);
+  if(last.length>=2&&(last[0][1]-last[last.length-1][1])>=15)out.push({sev:"high",cat:"PMC Trend",finding:"PMC has fallen from "+last[0][1].toFixed(0)+"% to "+last[last.length-1][1].toFixed(0)+"% over the last "+last.length+" reported months ("+MLAB(last[0][0])+"\u2013"+MLAB(last[last.length-1][0])+").",action:"Confirm whether the drop is real or a close-out lag; add a weekly planned-WO close-out check."});
+
+  if(!out.length)out.push({sev:"good",cat:"Overall",finding:"No metric breached its attention threshold for this view.",action:"Continue current maintenance practices and keep monitoring the monthly trends."});
+  const order={high:0,watch:1,good:2};
+  out.sort((a,b)=>order[a.sev]-order[b.sev]);
+  return out;
+}
+
+
+// service-provider narratives (mirror of make_report.PROVIDER_NARRATIVES)
+const PROVIDER_NARR={
+  resolution:{good:"Resolution performance remained within established service targets.",watch:"Resolution performance requires closer monitoring to prevent backlog growth.",bad:"Resolution times exceeded expected service levels."},
+  workorder:{good:"Work order completion rates remained above target levels.",watch:"Increased ticket volume impacted closure efficiency.",bad:"Closure performance remains below contractual expectations."},
+  backlog:{good:"Backlog levels remain under control and support operational stability.",watch:"Backlog growth has exceeded expected levels.",bad:"Several unresolved tickets require immediate escalation."},
+  quality:{good:"Repair quality remains strong as evidenced by low repeat failure rates.",watch:"Repeat failures suggest opportunities to improve repair quality.",bad:"Recurring failures indicate potential root cause gaps."},
+  sla:{good:"The provider consistently achieved contractual SLA targets.",watch:"Vendor performance should be reviewed against contractual commitments.",bad:"Contract compliance requires immediate corrective action."},
+  overall:{good:"Based on overall KPI achievement, the provider remains a strategic service partner and demonstrates capability to support future operational requirements.",watch:"Performance metrics support continued vendor engagement, with monitoring recommended in weaker areas.",bad:"Sustained underperformance may require management intervention."}
+};
+function providerNarratives(){
+  if(!TK.length)return[];
+  const T=THRESHOLDS;
+  const nv=tkRows().filter(r=>r.resStatus!=='Void');
+  const pv={};
+  nv.forEach(r=>{const o=pv[r.provider]=pv[r.provider]||{t:0,r:0,open:0};o.t++;if(r.resStatus==='Resolved')o.r++;else o.open++;});
+  const sized={};Object.keys(pv).forEach(k=>{if(k!=='Unassigned')sized[k]=pv[k];});
+  const out=[];
+  Object.entries(sized).sort((a,b)=>b[1].t-a[1].t).forEach(([name,o])=>{
+    const rate=o.t?o.r/o.t*100:0;
+    const tier=rate>=T.vendor_strong?"good":(rate<T.vendor_low?"bad":"watch");
+    const lines=[
+      ["Resolution",tier,PROVIDER_NARR.resolution[tier]],
+      ["Contract & SLA",tier,PROVIDER_NARR.sla[tier]],
+      ["Overall",tier,PROVIDER_NARR.overall[tier]],
+    ];
+    out.push({name,tickets:o.t,resolved:o.r,open:o.open,rate,overall:tier,lines});
+  });
+  return out;
+}
+
+function buildReport(){
+  const D=docx;
+  const SAGE="7FA050",INK="2C3320",MUTED="6B7259",LINE="E0E3D6",LIGHTGRN="EEF1E8";
+  const w=woStats(woRows()), s=srStats(srRows()), tk=TK.length?tkStats(tkRows()):null;
+  const repAll=srRows().filter(isCorrRepair);
+  const mttr=repAll.length?repAll.reduce((a,r)=>a+r.repair,0)/repAll.length:0;
+
+  // active filters
+  const fl=[];
+  const pushArr=(lab,arr)=>{if(arr&&arr.length)fl.push(lab+"="+arr.join("|"));};
+  pushArr("Group",state.group); pushArr("Type",state.type); pushArr("Equipment",state.equip);
+  pushArr("Technician",state.tech); pushArr("Rank",state.rank); pushArr("Provider",state.provider);
+  pushArr("WorkStatus",state.tkstat);
+  if(state.from)fl.push("From="+state.from); if(state.to)fl.push("To="+state.to);
+  if(state.q)fl.push("Search="+state.q);
+  const scope=fl.length?fl.join("; "):"All data (no filters)";
+
+  const para=(t,o)=>{o=o||{};return new D.Paragraph({spacing:{after:o.after==null?120:o.after},alignment:o.align,children:[new D.TextRun({text:t,size:o.size||22,bold:!!o.bold,color:o.color||"333333",italics:!!o.italics})]});};
+  const h1=t=>new D.Paragraph({heading:D.HeadingLevel.HEADING_1,children:[new D.TextRun(t)]});
+  const h2=t=>new D.Paragraph({heading:D.HeadingLevel.HEADING_2,children:[new D.TextRun(t)]});
+  const border={style:D.BorderStyle.SINGLE,size:1,color:LINE};
+  const borders={top:border,bottom:border,left:border,right:border,insideHorizontal:border,insideVertical:border};
+  const cell=(text,wd,o)=>{o=o||{};return new D.TableCell({borders,width:{size:wd,type:D.WidthType.DXA},
+    shading:o.fill?{fill:o.fill,type:D.ShadingType.CLEAR}:undefined,margins:{top:60,bottom:60,left:110,right:110},
+    children:[new D.Paragraph({alignment:o.right?D.AlignmentType.RIGHT:D.AlignmentType.LEFT,
+      children:[new D.TextRun({text:String(text),bold:!!o.bold,color:o.color||(o.head?"FFFFFF":"333333"),size:21})]})]});};
+  const table=(headers,rows,widths)=>{const total=widths.reduce((a,b)=>a+b,0);
+    const head=new D.TableRow({tableHeader:true,children:headers.map((hh,i)=>cell(hh,widths[i],{head:true,fill:SAGE,bold:true,right:i>0}))});
+    const body=rows.map(r=>new D.TableRow({children:r.map((c,i)=>cell(c,widths[i],{right:i>0}))}));
+    return new D.Table({width:{size:total,type:D.WidthType.DXA},columnWidths:widths,rows:[head,...body]});};
+  const pctf=x=>(x==null||x==="")?"\u2014":(Number(x).toFixed(1)+"%");
+
+  const kids=[];
+  const providerMode = state.provider && state.provider.length>0;
+  // cover
+  kids.push(new D.Paragraph({spacing:{before:1500,after:0},alignment:D.AlignmentType.CENTER,children:[new D.TextRun({text:"PICKUP COFFEE",bold:true,size:30,color:SAGE})]}));
+  kids.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{after:40},children:[new D.TextRun({text:(providerMode?"Service Provider Performance Report":"Maintenance Performance Report"),bold:true,size:50,color:INK})]}));
+  const dnow=new Date();
+  kids.push(para("Generated "+dnow.toISOString().slice(0,10)+" "+dnow.toTimeString().slice(0,5),{align:D.AlignmentType.CENTER,color:MUTED,size:22,after:40}));
+  kids.push(para("Scope: "+scope,{align:D.AlignmentType.CENTER,color:MUTED,size:20,italics:true,after:0}));
+  kids.push(new D.Paragraph({children:[new D.PageBreak()]}));
+
+  // executive summary
+  kids.push(h1("Executive Summary"));
+  if(providerMode){
+    kids.push(para("This report focuses on service provider performance for the selected provider(s), measured by ticket resolution. In-house maintenance KPIs (PMC, BAC, PMU, FTFR, MTTR) are not shown here because they reflect work-order and technician activity that is not attributed to service providers."));
+    if(tk)kids.push(para("Across the selected view, ticket resolution is "+tk.rate.toFixed(1)+"% ("+tk.resolved.toLocaleString()+" of "+tk.total.toLocaleString()+" tickets resolved), with Rank A at "+tk.rankA.rate.toFixed(1)+"% and Rank B at "+tk.rankB.rate.toFixed(1)+"%."));
+  }else{
+    kids.push(para("This report covers "+w.total.toLocaleString()+" work orders, "+s.reports.toLocaleString()+" service reports"+(tk?" and "+tk.total.toLocaleString()+" equipment tickets":"")+" for the selected view."));
+    kids.push(para("Planned Maintenance Compliance (PMC) is "+w.pmc.toFixed(1)+"% ("+w.plannedClosed.toLocaleString()+" of "+w.planned.toLocaleString()+" planned work orders closed). BAC compliance is "+w.bacRate.toFixed(1)+"%."));
+    kids.push(para("PMU is "+s.pmu.toFixed(1)+"% of "+Math.round(s.totalHrs).toLocaleString()+" maintenance hours; mean on-site repair time (MTTR) is "+mttr.toFixed(2)+" hours across "+repAll.length.toLocaleString()+" timed jobs. FTFR is "+w.ftfr.toFixed(1)+"%."));
+    if(tk)kids.push(para("Overall ticket resolution is "+tk.rate.toFixed(1)+"%, with Rank A at "+tk.rankA.rate.toFixed(1)+"% and Rank B at "+tk.rankB.rate.toFixed(1)+"%."));
+  }
+
+  // status banner (in-house health; omitted in provider mode)
+  if(!providerMode){
+    const STT=computeStatus();
+    const SBcol={HEALTHY:"5A9E54","NEEDS ATTENTION":"D49A2A",CRITICAL:"CF5A4E"};
+    kids.push(new D.Paragraph({shading:{fill:(SBcol[STT.label]||"6B7259"),type:D.ShadingType.CLEAR},spacing:{before:40,after:40},children:[new D.TextRun({text:"  OVERALL STATUS: "+STT.label+"  ",bold:true,color:"FFFFFF",size:26})]}));
+    kids.push(new D.Paragraph({spacing:{after:60},children:[new D.TextRun({text:"Closure (PMC) "+STT.closure.toFixed(1)+"%  \u00b7  Backlog (last complete month) "+STT.backlog+"  \u00b7  PM "+STT.pm.toFixed(1)+"%  \u00b7  Repeat-failure rate "+STT.repeatRate.toFixed(1)+"%",size:18,color:MUTED,italics:true})]}));
+    kids.push(para(STT.blurb));
+  }
+
+  // analysis & recommendations
+  kids.push(h1("Analysis & Recommendations"));
+  kids.push(para("Computed findings from this view, each with a recommended action. Flags: \u25b2 needs attention, \u25c6 watch, \u25cf on track.",{size:20,color:MUTED}));
+  const SEVMARK={high:"\u25b2",watch:"\u25c6",good:"\u25cf"},SEVCOL={high:"CF5A4E",watch:"D49A2A",good:"5A9E54"};
+  const PROV_CATS=["Service Provider","Ticket Volume","Closure Rate","Backlog","Failure Trend","Equipment Reliability","Repeat Failures"];
+  let insList=reportInsights();
+  if(providerMode) insList=insList.filter(ins=>PROV_CATS.includes(ins.cat));
+  if(providerMode && !insList.length) insList=[{sev:"good",cat:"Service Provider",finding:"No provider-level metric breached its attention threshold for this view.",action:"Continue monitoring resolution performance for the selected provider(s)."}];
+  insList.forEach((ins)=>{
+    kids.push(new D.Paragraph({spacing:{before:140,after:30},children:[
+      new D.TextRun({text:SEVMARK[ins.sev]+"  ",color:SEVCOL[ins.sev],bold:true,size:22}),
+      new D.TextRun({text:(ins.cat?ins.cat+": ":""),bold:true,size:22,color:INK}),
+      new D.TextRun({text:ins.finding,size:22,color:"333333"})]}));
+    kids.push(new D.Paragraph({spacing:{after:60},indent:{left:360},children:[
+      new D.TextRun({text:"Recommended action: ",bold:true,italics:true,size:21,color:SAGE}),
+      new D.TextRun({text:ins.action,italics:true,size:21,color:"444444"})]}));
+  });
+
+  // KPI table
+  kids.push(h2("Key Performance Indicators"));
+  let kr=[];
+  if(!providerMode){
+    kr=[
+      ["PMC \u2014 Planned Maintenance Compliance",w.pmc.toFixed(1)+"%",w.plannedClosed+" / "+w.planned+" PM WO","Work Orders"],
+      ["BAC Compliance",w.bacRate.toFixed(1)+"%",w.bacClosed+" / "+w.bac+" BAC","Work Orders"],
+      ["FTFR \u2014 Closed / Assigned",w.ftfr.toFixed(1)+"%",w.assignedClosed+" / "+w.assigned+" assigned","Work Orders"],
+      ["PMU \u2014 Planned Maintenance Utilization",s.pmu.toFixed(1)+"%",Math.round(s.plannedHrs)+" / "+Math.round(s.totalHrs)+" hrs","Service Reports"],
+      ["MTTR \u2014 Mean Repair Time",mttr.toFixed(2)+" h",repAll.length+" timed jobs","Service Reports"],
+    ];
+  }
+  if(tk){
+    kr.push(["Ticket Resolution (Overall)",tk.rate.toFixed(1)+"%",tk.resolved+" / "+tk.total,"Equipment Concern"]);
+    kr.push(["Ticket Resolution (Rank A)",tk.rankA.rate.toFixed(1)+"%",tk.rankA.res+" / "+tk.rankA.tot,"Equipment Concern"]);
+    kr.push(["Ticket Resolution (Rank B)",tk.rankB.rate.toFixed(1)+"%",tk.rankB.res+" / "+tk.rankB.tot,"Equipment Concern"]);
+  }
+  kids.push(table(["KPI","Value","Detail","Source"],kr,[3400,1500,2760,1700]));
+
+  if(!providerMode){
+  // compliance by store (top 15)
+  const wr=woRows();
+  const st={};wr.forEach(r=>{const o=st[r.store]=st[r.store]||{t:0,c:0,p:0,pc:0};o.t++;if(r.status==='Closed')o.c++;if(r.mgroup==='Planned'){o.p++;if(r.status==='Closed')o.pc++;}});
+  const storeRows=Object.entries(st).sort((a,b)=>b[1].t-a[1].t).slice(0,15).map(([k,o])=>[k,o.t,o.c,o.p,o.pc,pctf(o.p?o.pc/o.p*100:0)]);
+  kids.push(new D.Paragraph({children:[new D.PageBreak()]}));
+  kids.push(h1("Work Orders"));
+  kids.push(h2("Compliance by Store (top "+storeRows.length+")"));
+  kids.push(table(["Store","Total","Closed","Planned","PM Closed","PMC %"],storeRows,[3360,1240,1160,1240,1260,1100]));
+
+  // manhours & mttr per store (top 15)
+  const sr2=srRows();
+  const hst={};sr2.forEach(r=>{const o=hst[r.store]=hst[r.store]||{h:0,n:0,p:0,rs:0,rn:0};o.h+=r.hours;o.n++;if(r.mgroup==='Planned')o.p+=r.hours;if(typeof r.repair==='number'){o.rs+=r.repair;o.rn++;}});
+  const tot=s.totalHrs||1;
+  const hourRows=Object.entries(hst).sort((a,b)=>b[1].h-a[1].h).slice(0,15).map(([k,o])=>[k,o.n,o.h.toFixed(1),pctf(o.h/tot*100),pctf(o.h?o.p/o.h*100:0),o.rn?(o.rs/o.rn).toFixed(2):"\u2014"]);
+  kids.push(new D.Paragraph({children:[new D.PageBreak()]}));
+  kids.push(h1("Manhours, PMU & MTTR"));
+  kids.push(h2("Manhours & Repair Time per Store (top "+hourRows.length+")"));
+  kids.push(table(["Store","Reports","Manhours","% Total","PMU %","MTTR (h)"],hourRows,[3360,1200,1400,1200,1100,1100]));
+
+  // technicians (top 15 by FTFR)
+  const tt={};
+  wr.forEach(r=>{if(r.tech==='Unassigned')return;const o=tt[r.tech]=tt[r.tech]||{t:0,c:0,p:0,reports:0,hrs:0};o.t++;if(r.status==='Closed')o.c++;if(r.mgroup==='Planned')o.p++;});
+  sr2.forEach(r=>{if(r.tech==='Unassigned')return;const o=tt[r.tech]=tt[r.tech]||{t:0,c:0,p:0,reports:0,hrs:0};o.reports++;o.hrs+=r.hours;});
+  const techRows=Object.entries(tt).sort((a,b)=>(b[1].t?b[1].c/b[1].t:0)-(a[1].t?a[1].c/a[1].t:0)).slice(0,15).map(([k,o])=>[k,o.t,o.c,pctf(o.t?o.c/o.t*100:0),o.reports,o.hrs.toFixed(1)]);
+  kids.push(new D.Paragraph({children:[new D.PageBreak()]}));
+  kids.push(h1("Technicians (FTFR)"));
+  kids.push(table(["Technician","Total WO","Closed","FTFR %","Reports","Manhours"],techRows,[3060,1300,1100,1200,1300,1400]));
+  }
+
+  // tickets
+  if(tk){
+    const tr=tkRows();
+    const rankRows=[];["Rank A","Rank B","Unranked"].forEach(rk=>{const sub=tr.filter(r=>r.rank===rk);if(sub.length){const rs=sub.filter(r=>r.resStatus==='Resolved').length;rankRows.push([rk,sub.length,rs,pctf(rs/sub.length*100)]);}});
+    const pv={};tr.forEach(r=>{const o=pv[r.provider]=pv[r.provider]||{t:0,r:0,open:0};o.t++;if(r.resStatus==='Resolved')o.r++;else o.open++;});
+    const provRows=Object.entries(pv).sort((a,b)=>b[1].t-a[1].t).map(([k,o])=>[k,o.t,o.r,o.open,pctf(o.t?o.r/o.t*100:0)]);
+    kids.push(new D.Paragraph({children:[new D.PageBreak()]}));
+    kids.push(h1("Ticket Resolution"));
+    kids.push(h2("Resolution Rate by Rank"));
+    kids.push(table(["Segment","Tickets","Resolved","Resolution %"],rankRows,[3360,1900,1900,2200]));
+    kids.push(para(""));
+    kids.push(h2("Service Providers \u2014 Status of Work"));
+    kids.push(table(["Service Provider","Tickets","Resolved","Open","Resolution %"],provRows,[3760,1300,1300,1100,1900]));
+
+    // per-provider narratives
+    const pnarr=providerNarratives();
+    if(pnarr.length){
+      kids.push(new D.Paragraph({children:[new D.PageBreak()]}));
+      kids.push(h1("Service Provider Performance Narratives"));
+      kids.push(para("Service providers are assessed solely on ticket resolution rate \u2014 the only outcome the data attributes to a provider. Backlog, work-order closure, repair quality, and manhours reflect in-house technician activity and are reported elsewhere, not against providers.",{size:20,color:MUTED}));
+      const OV={good:"5A9E54",watch:"D49A2A",bad:"CF5A4E"},OVLAB={good:"STRONG",watch:"MONITOR",bad:"NEEDS ACTION"};
+      pnarr.forEach(pn=>{
+        kids.push(new D.Paragraph({spacing:{before:200,after:30},children:[new D.TextRun({text:pn.name,bold:true,size:23,color:INK})]}));
+        kids.push(new D.Paragraph({spacing:{after:60},shading:{fill:OV[pn.overall],type:D.ShadingType.CLEAR},children:[
+          new D.TextRun({text:"  OVERALL: "+OVLAB[pn.overall]+"   ",bold:true,color:"FFFFFF",size:19}),
+          new D.TextRun({text:"  "+pn.tickets+" tickets \u00b7 "+pn.resolved+" resolved \u00b7 "+pn.open+" open \u00b7 "+pn.rate.toFixed(1)+"% resolution",size:17,color:MUTED})]}));
+        pn.lines.forEach(([cat,tier,text])=>{
+          kids.push(new D.Paragraph({spacing:{after:40},indent:{left:200},children:[
+            new D.TextRun({text:cat+": ",bold:true,size:20,color:OV[tier]}),
+            new D.TextRun({text:text,size:20,color:"333333"})]}));
+        });
+      });
+    }
+  }
+
+  const doc=new D.Document({
+    styles:{default:{document:{run:{font:"Arial",size:22,color:"333333"}}},
+      paragraphStyles:[
+        {id:"Heading1",name:"Heading 1",basedOn:"Normal",next:"Normal",quickFormat:true,run:{size:30,bold:true,font:"Arial",color:INK},paragraph:{spacing:{before:260,after:160},outlineLevel:0,border:{bottom:{style:D.BorderStyle.SINGLE,size:6,color:SAGE,space:4}}}},
+        {id:"Heading2",name:"Heading 2",basedOn:"Normal",next:"Normal",quickFormat:true,run:{size:25,bold:true,font:"Arial",color:SAGE},paragraph:{spacing:{before:180,after:100},outlineLevel:1}},
+      ]},
+    sections:[{properties:{page:{size:{width:12240,height:15840},margin:{top:1440,right:1440,bottom:1440,left:1440}}},
+      headers:{default:new D.Header({children:[new D.Paragraph({alignment:D.AlignmentType.RIGHT,children:[new D.TextRun({text:"Pickup Coffee \u00b7 Maintenance Performance",size:16,color:MUTED})]})]})},
+      footers:{default:new D.Footer({children:[new D.Paragraph({alignment:D.AlignmentType.CENTER,children:[new D.TextRun({text:"Page ",size:16,color:MUTED}),new D.TextRun({children:[D.PageNumber.CURRENT],size:16,color:MUTED})]})]})},
+      children:kids}]
+  });
+  const d=new Date();const stamp=d.getFullYear()+("0"+(d.getMonth()+1)).slice(-2)+("0"+d.getDate()).slice(-2);
+  D.Packer.toBlob(doc).then(blob=>{
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');
+    a.href=url;a.download="maintenance_report_"+stamp+".docx";a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+  });
+}
+
+document.getElementById('report').onclick=function(){
+  if(typeof docx==='undefined'){alert("The Word library didn't load, so the report isn't available in this copy.");return;}
+  const btn=this; btn.disabled=true; const orig=btn.textContent; btn.textContent="Building\u2026";
+  setTimeout(()=>{try{buildReport();}catch(e){alert("Report failed: "+e.message);}btn.disabled=false;btn.textContent=orig;},30);
+};
+
+if(typeof Chart!=='undefined'){applyChartDefaults();}
+/* ============================================================
+   LIVE LOADER — fetch published CSVs and map columns exactly as the
+   Python builder did. Mirrors mtype_group / status_bucket / to_hours /
+   repair-span / rank & resolution buckets.
+   ============================================================ */
+function parseCSV(text){
+  const rows=[];let row=[],cur="",q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else { if(c==='"')q=true;
+      else if(c===',' ){row.push(cur);cur="";}
+      else if(c==='\n'){row.push(cur);rows.push(row);row=[];cur="";}
+      else if(c==='\r'){}
+      else cur+=c; } }
+  if(cur.length||row.length){row.push(cur);rows.push(row);}
+  if(!rows.length)return[];
+  const head=rows[0].map(h=>String(h).trim());
+  return rows.slice(1).filter(r=>r.some(v=>String(v).trim()!=="")).map(r=>{const o={};head.forEach((h,i)=>o[h]=r[i]!==undefined?r[i]:"");return o;});
+}
+const clean=v=>v==null?"":String(v).trim();
+function isoDate(v){ v=clean(v); if(!v)return""; let d=new Date(v); if(isNaN(d)){const m=v.match(/(\d{1,4})[\/\-](\d{1,2})[\/\-](\d{1,4})/); if(m){let[_,a,b,c]=m; if(a.length===4)d=new Date(+a,+b-1,+c); else d=new Date(+c,+a-1,+b);} } if(isNaN(d))return""; return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function statusBucket(s){s=clean(s).toLowerCase(); if(s.startsWith("closed"))return"Closed"; if(s.includes("void"))return"Void"; if(s.includes("rummage"))return"For Rummage"; if(s.includes("waiting"))return"Waiting for Parts"; if(s.includes("going"))return"Ongoing"; if(s.includes("open"))return"Open"; return"Other";}
+function mtypeGroup(s){s=clean(s); if(!s)return["Unspecified",""]; const low=s.toLowerCase(); const sub=s.includes("-")?s.split("-").pop().trim():""; if(low.includes("planned"))return["Planned",sub||"Other"]; if(low.includes("corrective"))return["Corrective",sub||"Other"]; return["Other",sub];}
+function toHours(v){ if(v==null||clean(v)==="")return 0; let sec; const s=clean(v); if(s.includes(":")){const p=s.split(":").map(Number); if(p.length>=2&&p.every(n=>!isNaN(n))){sec=p[0]+(p[1]||0)/60+(p[2]||0)/3600;}} if(sec==null){const f=parseFloat(s); if(isNaN(f))return 0; sec=f;} if(sec<0||sec>24)return 0; return Math.round(sec*1000)/1000; }
+function spanHours(a,b){a=clean(a);b=clean(b); if(!a||!b)return""; const d1=new Date(a),d2=new Date(b); if(isNaN(d1)||isNaN(d2))return""; const h=(d2-d1)/3600000; if(h<0||h>24)return""; return Math.round(h*1000)/1000; }
+function rankBucket(s){s=clean(s).toUpperCase(); if(s.includes("RANK A")||s==="A")return"Rank A"; if(s.includes("RANK B")||s==="B")return"Rank B"; return"Unranked";}
+function resolutionBucket(s){s=clean(s).toLowerCase(); if(s.includes("resolved")||s.includes("closed"))return"Resolved"; if(s.includes("void"))return"Void"; return"Open";}
+
+function mapWorkOrders(rows){const out=[];for(const r of rows){const mt=clean(r["Maintenance Type"]);const store=clean(r["Store"]);if(!mt&&!store)continue;const[grp,sub]=mtypeGroup(mt);const ts=isoDate(r["Timestamp"]);out.push({src:"WO",ticket:clean(r["Ticket Number"]),ts,month:ts?ts.slice(0,7):"",status:statusBucket(r["Status"]),mgroup:grp,msub:sub,mtype:mt,equip:clean(r["Equipment Category"])||"Unspecified",store:store||"Unspecified",area:clean(r["Area Number"])||"Unspecified",tech:clean(r["Name"])||"Unassigned"});}return out;}
+function mapServiceReports(rows){const out=[];for(const r of rows){const mt=clean(r["Type of Maintenance"]);const store=clean(r["Store Name/Location"]);const hours=toHours(r["Total Maintenance Hours"]);const repair=spanHours(r["Date and Time Started"],r["Date and Time Finished"]);if(!mt&&!store&&hours===0&&repair==="")continue;const[grp,sub]=mtypeGroup(mt);const ts=isoDate(r["Date of Report"]);const bacv=clean(r["BAC (Yes/No)"]).toLowerCase()==="yes";out.push({src:"SR",ticket:clean(r["Work Order No."]),ts,month:ts?ts.slice(0,7):"",status:statusBucket(r["Status"]),mgroup:grp,msub:sub,mtype:mt,equip:clean(r["Equipment Type"])||"Unspecified",store:store||"Unspecified",tech:clean(r["Asset Service Technician"])||"Unassigned",bac:bacv,hours,repair:repair===""?"":repair});}return out;}
+function mapTickets(rows){const out=[];for(const r of rows){const ticket=clean(r["Ticket"]);const equip=clean(r["Equipment"]);if(!ticket&&!equip)continue;const ts=isoDate(r["Timestamp"]);out.push({src:"TK",ticket,ts,month:ts?ts.slice(0,7):"",resStatus:resolutionBucket(r["Status"]),rawStatus:clean(r["Status"])||"Unspecified",rank:rankBucket(r["RANK"]),equip:equip||"Unspecified",store:clean(r["Store"])||"Unspecified",area:clean(r["Area Number"])||"Unspecified",provider:clean(r["Service Provider"])||"Unassigned"});}return out;}
+
+async function fetchCSV(url){
+  if(!url||url.startsWith("PASTE_"))return null;
+  const res=await fetch(url,{redirect:"follow"});
+  if(!res.ok)throw new Error("HTTP "+res.status);
+  return parseCSV(await res.text());
+}
+function showLoader(msg,isErr){
+  let el=document.getElementById('liveStatus');
+  if(!el){el=document.createElement('div');el.id='liveStatus';
+    el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:9999;padding:10px 16px;font:13px/1.4 var(--font);text-align:center;';
+    document.body.appendChild(el);}
+  el.style.background=isErr?'#fdecea':'var(--amber-soft)';
+  el.style.color=isErr?'#b71c1c':'var(--ink)';
+  el.style.borderBottom='1px solid '+(isErr?'#f5c6cb':'var(--line)');
+  el.innerHTML=msg;
+}
+async function loadLive(){
+  showLoader('Loading latest data from Google Sheets…');
+  try{
+    const [wo,sr,tk]=await Promise.all([
+      fetchCSV(SHEET_CSV.workOrder),
+      fetchCSV(SHEET_CSV.serviceReport),
+      fetchCSV(SHEET_CSV.equipment)
+    ]);
+    if(wo)WO.push(...mapWorkOrders(wo));
+    if(sr)SR.push(...mapServiceReports(sr));
+    if(tk)TK.push(...mapTickets(tk));
+    if(!WO.length&&!SR.length&&!TK.length){
+      showLoader('No data loaded. Paste your published-CSV links into the <b>SHEET_CSV</b> block at the top of the script.',true);
+    } else {
+      const el=document.getElementById('liveStatus');if(el)el.remove();
+    }
+  }catch(e){
+    showLoader('Could not load the sheets ('+e.message+'). Make sure each is <b>Published to web → CSV</b> and the link is public.',true);
+  }
+  buildFiltersAndDates();
+  render();
+}
+loadLive();
+</script>
+</body>
+</html>
